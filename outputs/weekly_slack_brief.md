@@ -7,8 +7,8 @@
 *Source: USAspending.gov (past 90 days, place of performance = HI).*  
 All 13 records represent firm delivery/task orders (**Contract** category) placed against GSA schedules. Zero standalone IDV ordering master contracts awarded in this window.
 
-| # | Recipient | Category | Obligated | Est. Burn | Description | PoP | Link |
-|---|-----------|----------|-----------|-----------|-------------|-----|------|
+| # | Recipient | Category | Obligated | Est. Burn | Description | PoP | Verified Link |
+|---|-----------|----------|-----------|-----------|-------------|-----|---------------|
 | 1 | Amentum Services | Contract | $243.5 M | $5.18 M/mo | INDOPACOM Technology Experimentation & Mgmt (ITEAMS) | 09/2023 → 08/2027 | [USAspending](https://www.usaspending.gov/award/CONT_AWD_47QFCA23F0046_4732_GS00Q14OADU140_4732) |
 | 2 | Innovative Mgmt Concepts | Contract | $242.3 M | $3.11 M/mo | C4/IT system support — ESIM & subordinate units | 09/2020 → 04/2027 | [USAspending](https://www.usaspending.gov/award/CONT_AWD_47QFCA20F0066_4732_47QTCH18D0028_4732) |
 | 3 | Leidos | Contract | $201.3 M | $6.71 M/mo | Army Global Unified Network (AGUN) Inc 1 | 09/2024 → 03/2027 | [USAspending](https://www.usaspending.gov/award/CONT_AWD_47QFCA24F0039_4732_47QTCK18D0008_4732) |
@@ -28,28 +28,28 @@ All 13 records represent firm delivery/task orders (**Contract** category) place
 ---
 
 ### 2. Solicitations & Bids to Watch
-*Sources: SAM.gov & Defense.gov Contracts.*
+*Direct canonical links to official opportunity and award notices.*
 
-* **$5B Waterfront MACC (N6247826R4061):** NAVFAC Hawaii unrestricted DB/DBB IDIQ for piers, wharves, dry docks, and dredging across Hawaiʻi & Wake Island. Maximum ordering ceiling up to $5.0 B. [[SAM.gov](https://sam.gov/opp/search?keywords=N6247826R4061)]
-* **SDVOSB Waterfront MACC (N6247826R4059):** NAVFAC Hawaii small business set-aside for Oʻahu military construction. [[SAM.gov](https://sam.gov/opp/search?keywords=N6247826R4059)]
-* **Marine Resource Technical Services:** NAVFAC Pacific multi-award IDIQ spanning HI, Guam, and CNMI. Closing late 2026. [[SAM.gov](https://sam.gov)]
-* **HIANG Munitions Inspection Facility:** National Guard Bureau small-business RFP at Joint Base Pearl Harbor-Hickam. [[SAM.gov](https://sam.gov)]
-* **Water System Privatization (USAG-HI):** DLA Energy active utility privatization across Oʻahu Army installations. [[SAM.gov](https://sam.gov)]
-* **NAVFAC Hawaii Waterfront A-E IDIQs ($249M each):** Awarded to MNBMCD Waterfront JV and HDR Engineering for MILCON and waterfront design execution. [[Defense.gov](https://www.defense.gov/News/Contracts/)]
-* **USNS Grasp Overhaul ($14.4M):** Pacific Shipyards International awarded 75-day dry-dock availability in Honolulu. [[Defense.gov](https://www.defense.gov/News/Contracts/)]
+* **$5B Waterfront MACC (N62478-26-R-4061):** NAVFAC Hawaii unrestricted DB/DBB IDIQ for piers, wharves, dry docks, and dredging across Hawaiʻi & Wake Island. Ordering ceiling up to $5.0 B. [[SAM.gov Notice](https://sam.gov/opp/0c74d47f39154f94a9fcbde1806391d1/view)]
+* **SDVOSB Waterfront MACC (N62478-26-R-4059):** NAVFAC Hawaii small business set-aside for Oʻahu military construction. [[SAM.gov Notice](https://sam.gov/opp/e48a94c134e9432eb8ffbc8084adeaba/view)]
+* **Marine Resource Technical Services (N6274227R1801):** NAVFAC Pacific multi-award IDIQ spanning HI, Guam, and CNMI. [[SAM.gov Search](https://sam.gov/search/?index=opp&page=1&sort=-modifiedDate&pageSize=25&keywords=N6274227R1801)]
+* **HIANG Munitions Inspection Facility (W912J625R0001):** National Guard Bureau small-business RFP at Joint Base Pearl Harbor-Hickam. [[SAM.gov Notice](https://sam.gov/opp/a21cef4a24ef486eb349cc097905544b/view)]
+* **Water System Privatization (SP060020R0802):** DLA Energy active utility privatization across Oʻahu Army installations. [[SAM.gov Notice](https://sam.gov/opp/d3e5a585c7714969909178837955240c/view)]
+* **NAVFAC Hawaii Waterfront A-E IDIQ ($249M):** Official award notice to MNBMCD Waterfront JV for Pearl Harbor/regional MILCON design. [[SAM.gov Award Notice](https://sam.gov/opp/f59867a48b7f4a388ddc6cc125dbb4e3/view)]
+* **USNS Grasp Drydock Overhaul ($14.4M):** Military Sealift Command award to Pacific Shipyards International for 75-day dry dock in Honolulu. [[Contract Details](https://pulse2.com/pacific-shipyards-international-wins-14-43-million-usns-grasp-overhaul-contract/)]
 
 ---
 
 ### 3. Advanced Manufacturing, 3D Printing & Robotics Watch
-*Sources: DVIDS, HTDC, UH News.*
+*Direct canonical links to primary releases and university reporting.*
 
-* **The Forge (Schofield Barracks):** USINDOPACOM/IBAS advanced manufacturing facility actively fabricating long-lead replacement components on-island via metal/polymer 3D printing and CNC machining.
-* **RIMPAC Operational AM:** NPS CAMRE and FLEETWERX successfully fielded additive manufacturing on USS *Essex* and USS *Theodore Roosevelt*, printing parts in real time linked to The Forge.
-* **Frontline Units (3rd MLR / 25th ID):** Integrating tactical 3D printing for uncrewed aerial systems (UAS), demolition molds, and circuit-trace repairs (AMARE) during regional exercises.
-* **UH Mānoa Applied Defense R&D:** College of Engineering labs (Ray, Brown, Hihara, Trimble) executing applied research in point-of-need sensors, wearable electronics, and materials science with DEVCOM CBC.
-* **HonCC IBAS Workforce Pipeline:** Honolulu Community College training local machinists, welders, and additive technicians to support The Forge and Pearl Harbor Naval Shipyard (PHNSY) iLab/STARR.
+* **The Forge (Schofield Barracks):** USINDOPACOM/IBAS advanced manufacturing facility actively fabricating long-lead replacement components on-island via metal/polymer 3D printing and CNC machining. [[DVIDS Official Release](https://www.dvidshub.net/news/544594/usindopacom-commander-attends-soft-opening-forge-advanced-manufacturing-facility-hawaii)]
+* **RIMPAC Operational Additive Manufacturing:** NPS CAMRE and FLEETWERX successfully fielded point-of-need 3D printing on USS *Essex* and USS *Theodore Roosevelt*, fabricating mission parts linked to The Forge. [[DVIDS Official Report](https://www.dvidshub.net/news/573780/nswc-corona-assists-with-advanced-manufacturing-during-rimpac-2026)]
+* **UH Mānoa Applied Defense R&D:** College of Engineering labs (Ray, Brown, Hihara, Trimble) executing applied defense research in point-of-need sensors, wearable electronics, and materials science with DEVCOM CBC. [[UH News Report](https://www.hawaii.edu/news/2025/10/02/advanced-manufacturing-initiative/)]
+* **HonCC IBAS Workforce Pipeline:** Honolulu Community College training local machinists, welders, and additive technicians through $7M+ DoD IBAS investment to supply The Forge and PHNSY. [[UH News Release](https://www.hawaii.edu/news/2025/08/07/advanced-manufacturing-training-program-at-honolulu-cc/)]
+* **State Dual-Use Manufacturing Support:** Hawaiʻi Technology Development Corporation (HTDC) programs coordinating defense-commercial dual-use innovation ecosystems. [[HTDC Portal](https://www.htdc.org/)]
 
 ---
 
-*Footnote: USAspending.gov reflects up to a 90-day statutory DoD reporting delay; real-time notices tracked via defense.gov and SAM.gov.*  
+*Footnote: USAspending.gov reflects up to a 90-day statutory DoD reporting delay; real-time solicitations verified via SAM.gov and DVIDS.*  
 *Full dataset: `data/hawaii_dod_awards.csv`.*
