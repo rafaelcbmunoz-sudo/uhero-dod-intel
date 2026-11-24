@@ -22,14 +22,6 @@ Department of Defense (DoD) spending is one of the three primary pillars of the 
 
 ```text
 uhero-dod-intel/
-├── .agents/
-│   └── skills/
-│       └── dod-intel/
-│           └── SKILL.md                 # Antigravity agent skill definition & rules
-├── .claude-plugin/
-│   └── plugin.json                      # Claude Code plugin specification
-├── skills/
-│   └── dod-intel -> ../.agents/skills/dod-intel  # Symlink for Claude Code compatibility
 ├── scripts/
 │   └── fetch_usaspending.py             # USAspending.gov REST API extractor
 ├── data/
