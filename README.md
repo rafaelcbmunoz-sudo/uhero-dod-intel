@@ -31,14 +31,22 @@ uhero-dod-intel/
 │   └── plugin.json                      # Claude Code plugin manifest
 ├── skills/
 │   └── dod-intel -> ../.agents/skills/dod-intel  # Symlink for Claude Code skill discovery
+├── .github/
+│   └── workflows/
+│       └── weekly_dod_brief.yml         # Cloud cron (Mondays 8:00 AM HST)
 ├── scripts/
 │   ├── fetch_usaspending.py             # USAspending.gov REST API extractor & deduplicator
+│   ├── fetch_sam_opportunities.py       # SAM.gov Opportunities v2 API extractor (HI DoD)
+│   ├── fetch_adv_mfg_feeds.py           # UH News & DVIDS RSS Adv. Mfg feed extractor
+│   ├── generate_delta_brief.py          # Deterministic Issue #2+ delta brief generator
 │   └── post_to_slack.py                 # Slack Block Kit webhook poster
 ├── data/
-│   └── hawaii_dod_awards.csv            # Extracted awards (≥ $10M) with status & burn rate
+│   ├── hawaii_dod_awards.csv            # Extracted awards (≥ $10M) with status & burn rate
+│   ├── hawaii_sam_opps.csv              # Active HI DoD SAM.gov solicitations & notices
+│   └── hawaii_adv_mfg_news.csv          # Hawaiʻi DoD / Adv. Mfg feed items
 ├── outputs/
 │   └── weekly_slack_brief.md            # Concise weekly brief (Issue #1 baseline / Issue #2+ delta)
-├── .env.example                         # Template for SLACK_WEBHOOK_URL (.env is gitignored)
+├── .env.example                         # Template for SLACK_WEBHOOK_URL & SAM_API_KEY (.env is gitignored)
 ├── .gitignore                           # Excludes .env, .venv, *.html, and OS files
 └── README.md                            # Project documentation
 ```
@@ -67,7 +75,7 @@ Claude Code automatically recognizes the `dod-intel` skill and its editorial gua
 
 - **90-Day DoD Reporting Lag vs. Real-Time GSA Feeds**: Direct military branch commands (Army, Navy, Air Force) carry up to a 90-day statutory reporting delay on USAspending.gov, whereas GSA-awarded (`47QF`) DoD-funded contracts appear via near-real-time commercial FPDS feeds. To bridge this lag and capture pre-award bids, we pair the CSV pull with targeted queries across `defense.gov/News/Contracts/` and `sam.gov`.
 - **Active vs. Closeout Filtering & IDV Separation**: Every record is tagged as `Active` (`end_date >= today`) or `Expired/Closeout Mod`. Monthly burn (`est_monthly_burn_usd`) is computed **strictly for Active firm Contracts** and left blank for IDVs and expired closeouts. History-preserving change detection tracks `first_observed` and `last_observed` dates without duplicating rows.
-- **Slack Automation & v0.2 Roadmap**: Direct Slack Block Kit webhook delivery (`scripts/post_to_slack.py`) and local Monday 8:00 AM HST Antigravity scheduling are live. Planned v0.2 enhancements include a deterministic SAM.gov Opportunities API script for pre-award tracking and optional cloud execution via GitHub Actions.
+- **Cloud & Local Slack Automation (v0.2 Live)**: Direct Slack Block Kit webhook delivery (`scripts/post_to_slack.py`), deterministic SAM.gov Opportunities v2 API querying (`scripts/fetch_sam_opportunities.py`), open UH News/DVIDS feed aggregation (`scripts/fetch_adv_mfg_feeds.py`), and scheduled cloud execution via GitHub Actions (`.github/workflows/weekly_dod_brief.yml`, Mondays at 8:00 AM HST) are all live. Add `SAM_API_KEY` and `SLACK_WEBHOOK_URL` to GitHub Repository Secrets to enable unattended cloud runs.
 
 ---
 
@@ -128,12 +136,15 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install certifi
 cp .env.example .env
-# Add your Slack Incoming Webhook URL to .env
+# Add your SLACK_WEBHOOK_URL and SAM_API_KEY to .env
 ```
 
 ### Run & Post
 ```bash
 python3 scripts/fetch_usaspending.py
+python3 scripts/fetch_sam_opportunities.py
+python3 scripts/fetch_adv_mfg_feeds.py
+python3 scripts/generate_delta_brief.py --mode delta
 python3 scripts/post_to_slack.py --dry-run   # Preview Slack Block Kit JSON
 python3 scripts/post_to_slack.py             # Post live to Slack
 ```

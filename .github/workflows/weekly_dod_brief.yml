@@ -1,0 +1,56 @@
+name: UHERO DoD Intel Weekly Brief
+
+on:
+  schedule:
+    # Every Monday at 8:00 AM HST (18:00 UTC)
+    - cron: '0 18 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  weekly-brief:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install certifi
+        run: pip install certifi
+
+      - name: Fetch USAspending awards
+        run: python3 scripts/fetch_usaspending.py
+
+      - name: Fetch SAM.gov Hawaiʻi DoD opportunities
+        env:
+          SAM_API_KEY: ${{ secrets.SAM_API_KEY }}
+        run: python3 scripts/fetch_sam_opportunities.py
+
+      - name: Fetch Adv. Manufacturing news feeds
+        run: python3 scripts/fetch_adv_mfg_feeds.py
+
+      - name: Generate weekly delta brief
+        run: python3 scripts/generate_delta_brief.py --mode delta --days 7
+
+      - name: Commit updated CSVs and brief
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/*.csv outputs/weekly_slack_brief.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: weekly DoD intel data & brief update"
+            git push
+          else
+            echo "No data changes to commit."
+          fi
+
+      - name: Post weekly brief to UHERO Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: python3 scripts/post_to_slack.py
