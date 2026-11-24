@@ -190,7 +190,8 @@ def build_brief(repo_root: Path, mode: str = "delta", days: int = 7) -> str:
     lines.append("")
     lines.append(
         f"*Data: USAspending (90-day DoD lag; 47QF GSA real-time; {len(expired_contracts)} expired closeouts filtered), "
-        f"SAM.gov API, UH News & DVIDS · Updated {today_str} · [Awards CSV]({AWARDS_CSV_URL})*"
+        f"SAM.gov API, UH News & DVIDS · Updated {today_str} · "
+        f"[Awards CSV]({AWARDS_CSV_URL}) · [SAM CSV]({SAM_CSV_URL}) · [News CSV]({NEWS_CSV_URL})*"
     )
     return "\n".join(lines) + "\n"
 

@@ -1,5 +1,5 @@
-# 🏝️ UHERO DoD Intel — Weekly Update
-**Week of Nov 18–Nov 24, 2026** · **9 Active Contracts** ($998.0M obligated | ~$25.0M/mo burn) · [Awards CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv) · [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv)
+# 🏝️ UHERO DoD Intel — Issue #1 (Baseline)
+**Week of Nov 18–24, 2026** · **9 Active Contracts** ($998.0M obligated | ~$25.0M/mo burn) · [Awards CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv) · [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv) · [News CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_adv_mfg_news.csv)
 
 ---
 
@@ -20,4 +20,4 @@
 
 ---
 
-*Data: USAspending (90-day DoD lag; 47QF GSA real-time; 4 expired closeouts filtered), SAM.gov API, UH News & DVIDS · Updated 2026-11-24 · [Awards CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv)*
+*Data: USAspending (90-day DoD lag; 47QF GSA real-time; 4 expired closeouts filtered), SAM.gov API, UH News & DVIDS · [Awards CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv) · [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv) · [News CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_adv_mfg_news.csv)*
