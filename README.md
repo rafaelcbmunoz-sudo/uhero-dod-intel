@@ -1,6 +1,6 @@
 # UHERO DoD Intel (`uhero-dod-intel`)
 
-> **Minimal, Zero-API-Key Hawaiʻi Department of Defense Procurement & Advanced Manufacturing Intelligence Tracker**  
+> **Hawaiʻi Department of Defense Procurement & Advanced Manufacturing Intelligence Tracker**  
 > Built for the University of Hawaiʻi Economic Research Organization (UHERO) Claudeathon MVP. Compatible with both **Google Antigravity** and **Claude Code**.
 
 ---
@@ -31,7 +31,7 @@ uhero-dod-intel/
 ├── skills/
 │   └── dod-intel -> ../.agents/skills/dod-intel  # Symlink for Claude Code compatibility
 ├── scripts/
-│   └── fetch_usaspending.py             # Zero-key USAspending.gov REST API extractor
+│   └── fetch_usaspending.py             # USAspending.gov REST API extractor
 ├── data/
 │   └── hawaii_dod_awards.csv            # Extracted awards (≥ $10M) with direct award URLs
 ├── outputs/
@@ -53,7 +53,7 @@ flowchart LR
     E --> F[outputs/weekly_slack_brief.md]
 ```
 
-### Step 1: Automated USAspending Pull (Zero API Keys)
+### Step 1: Automated USAspending Data Pull
 Run the automated data fetcher:
 ```bash
 python3 scripts/fetch_usaspending.py
@@ -88,7 +88,7 @@ The agent or researcher queries **strictly five official primary sources** for d
    - Every single award, solicitation, or news item must include a direct clickable URL.
 4. **Tone**:
    - Objective, concise economist prose formatted for Slack reading.
-   - Zero marketing hype or generic AI buzzwords.
+   - No marketing hype or generic AI buzzwords.
 5. **Team Integration**:
    - Every digest ends with two targeted questions:
      - **For UHERO Forecast Team**: Contract expirations, re-competes, and GDP baseline adjustments.

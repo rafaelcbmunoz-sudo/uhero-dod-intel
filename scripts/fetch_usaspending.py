@@ -2,7 +2,7 @@
 """
 Fetch Hawaiʻi DoD contract awards (≥ $10 M) from USAspending.gov.
 
-No API key required — uses the public REST endpoint.
+Uses the public USAspending.gov REST endpoint.
 Output: data/hawaii_dod_awards.csv
 """
 
