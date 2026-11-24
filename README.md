@@ -22,6 +22,14 @@ Department of Defense (DoD) spending is one of the three primary pillars of the 
 
 ```text
 uhero-dod-intel/
+├── .agents/
+│   └── skills/
+│       └── dod-intel/
+│           └── SKILL.md                 # Antigravity skill specification & economic rules
+├── .claude-plugin/
+│   └── plugin.json                      # Claude Code plugin manifest
+├── skills/
+│   └── dod-intel -> ../.agents/skills/dod-intel  # Symlink for Claude Code skill discovery
 ├── scripts/
 │   └── fetch_usaspending.py             # USAspending.gov REST API extractor
 ├── data/
@@ -31,6 +39,24 @@ uhero-dod-intel/
 ├── .gitignore                           # Python, OS, and scratch exclusions
 └── README.md                            # Project documentation
 ```
+
+---
+
+## 🧠 Using as an Integrated AI Skill
+
+This repository is pre-configured to operate as a native, auto-discoverable skill across modern AI agent environments:
+
+### Google Antigravity
+Antigravity automatically discovers and activates the skill from `.agents/skills/dod-intel/SKILL.md`. When working in Antigravity, you can prompt:
+> *"Run our weekly Hawaiʻi DoD intel brief"*  
+The agent will execute the pipeline, audit the 5 sanctioned sources, and generate the weekly digest adhering to UHERO's economic rules.
+
+### Claude Code
+The repository includes `.claude-plugin/plugin.json` and a standard `skills/dod-intel` symlink. To load it into Claude Code:
+```bash
+claude plugin install .
+```
+Claude Code automatically recognizes the `dod-intel` skill and its editorial guardrails.
 
 ---
 
