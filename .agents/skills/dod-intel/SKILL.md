@@ -1,63 +1,73 @@
 ---
 name: dod-intel
 description: >
-  Track Hawaiʻi Department of Defense procurement (≥ $10M) and
+  Track Hawaiʻi Department of Defense procurement (≥ $10 M) and
   Hawaiʻi DoD Advanced Manufacturing / 3D-printing / robotics partnerships.
   Produces a weekly Slack digest for UHERO economists.
 ---
 
 # DoD Intel — Hawaiʻi Procurement & Advanced Manufacturing Tracker
 
-## Mission & Scope
+## Scope
 
-This skill provides an automated intelligence pipeline for the University of Hawaiʻi Economic Research Organization (UHERO). It covers **two domains strictly**:
+This skill covers **two domains only**:
 
-1. **Hawaiʻi DoD Contract Awards ≥ $10M** — Contracts, IDVs (IDIQ, BPA, BOA), and task orders with place of performance in Hawaiʻi.
-2. **Hawaiʻi DoD Advanced Manufacturing Partnerships** — Point-of-need fabrication, 3D printing, robotics, and related university/industry partnerships (e.g., The Forge at Schofield Barracks, Pacific Greenfield, PHNSY iLab/STARR, HonCC IBAS, UH College of Engineering).
+1. **Hawaiʻi DoD Contract Awards ≥ $10 M** — contracts, IDVs (IDIQ/BPA/BOA),
+   and task orders placed in or benefiting Hawaiʻi.
+2. **Hawaiʻi DoD Advanced Manufacturing Partnerships** — 3D printing, robotics,
+   digital manufacturing, and related university/industry collaborations
+   (e.g., The Forge, Pacific Greenfield, PHNSY iLab/STARR, HonCC IBAS).
 
-All routine commodity transactions under $10M and non-Hawaiʻi regional activities are out of scope.
+Everything outside these two lanes is out of scope.
 
----
+## Data Lag & Coverage Rule
 
-## 2-Step Weekly Workflow
+- **USAspending.gov Statutory Delay**: USAspending.gov carries up to a **90-day statutory DoD reporting delay** for procurement actions. It serves as our clean, auditable accounting backbone (matching the Hawaiʻi Funding Project `usa_spending.hi`), but it cannot reflect same-day transactions.
+- **Closing the 90-Day Blind Spot**: To bridge this reporting gap and capture active pre-award bids, **always pair the CSV pull with targeted queries** on:
+  - **[defense.gov/News/Contracts/](https://www.defense.gov/News/Contracts/)**: Same-day official announcements for defense awards exceeding $7.5M.
+  - **[sam.gov](https://sam.gov)**: Active solicitations, RFPs, pre-solicitation notices, and sources sought.
+- **SAM.gov Search Constraint & v0.2 Roadmap**: Note that SAM.gov is heavily JavaScript-rendered and dynamic, making raw web search challenging. A free script using the official **SAM.gov Opportunities API** is planned as our **v0.2 upgrade** for deterministic, automated pre-award tracking.
 
-When triggered, execute this exact two-step sequence:
+## Weekly Workflow (2 Steps)
 
 ### Step 1 — Pull Official Award Data
-Execute the USAspending extractor:
+
 ```bash
 python3 scripts/fetch_usaspending.py
 ```
-This queries the USAspending.gov REST endpoint for Department of Defense awards in Hawaiʻi with obligated amounts $\ge \$10\text{M}$ over the past 90 days, updating `data/hawaii_dod_awards.csv`.
 
-### Step 2 — Scan 5 Primary Official Sources (Past 30 Days)
-Search **only** these five sanctioned primary domains for new bids, solicitations, and advanced manufacturing updates:
+This queries the **USAspending.gov** public REST API for recent DoD contracts
+and IDVs with place of performance = Hawaiʻi, award ≥ $10 M.
+Output: `data/hawaii_dod_awards.csv`.
 
-| # | Source | Domain | Focus Area |
-|---|--------|--------|------------|
-| 1 | **SAM.gov** | `sam.gov` | Active solicitations, RFPs, pre-solicitations, and sources sought for Hawaiʻi DoD construction & services |
-| 2 | **Defense.gov Contracts** | `defense.gov/News/Contracts/` | Daily Pentagon contract awards ($\ge \$7.5\text{M}$) mentioning Hawaiʻi |
-| 3 | **DVIDS Hub** | `dvidshub.net` | INDOPACOM and Pacific Fleet operational news, exercises (RIMPAC, JPMRC), and field tech deployments |
-| 4 | **UH News** | `hawaii.edu/news` | UH system defense research, engineering partnerships, and workforce initiatives |
-| 5 | **HTDC** | `htdc.org` | Hawaiʻi Technology Development Corporation programs, Innovate Hawaiʻi, and dual-use defense tech initiatives |
+### Step 2 — Search 5 Primary Sources (Past 30 Days)
 
-Synthesize findings into `outputs/weekly_slack_brief.md`.
+Search **only** these official sites for new bids and Advanced Manufacturing
+partnership news relevant to Hawaiʻi:
 
----
+| # | Source | What to look for |
+|---|--------|------------------|
+| 1 | [sam.gov](https://sam.gov) | Active solicitations, pre-sols, RFIs for Hawaiʻi DoD work |
+| 2 | [defense.gov/News/Contracts/](https://www.defense.gov/News/Contracts/) | Daily contract announcements mentioning Hawaiʻi |
+| 3 | [dvidshub.net](https://www.dvidshub.net) | INDOPACOM / Pacific Fleet advanced-manufacturing stories |
+| 4 | [hawaii.edu/news](https://www.hawaii.edu/news/) | UH partnerships with DoD on manufacturing, robotics, STEM |
+| 5 | [htdc.org](https://www.htdc.org) | HTDC programs: The Forge, tech accelerators, defense-tech |
 
-## Economic Rules & Editorial Standards
+Combine the CSV data with search results to produce
+`outputs/weekly_slack_brief.md`.
 
-1. **Obligated Dollars vs. IDIQ Ceilings:**
-   - Never report an IDIQ maximum value as committed local spending.
-   - Always distinguish ordering ceilings from actual obligated dollars.
-2. **Period of Performance (PoP):**
-   - Note the project start date and end date for every major award to support accurate multi-year GDP smoothing.
-3. **Traceability:**
-   - Every contract, solicitation, or partnership item must include a direct, clickable URL.
-4. **Tone:**
-   - Write concise, objective economist prose tailored for Slack reading.
-   - Avoid marketing hype, promotional commentary, or generic AI buzzwords.
-5. **Cross-Team Economic Prompts:**
-   - Conclude every weekly digest with **2 targeted questions**:
-     - **For UHERO Forecast Team:** Contract expirations, renewal risks, and GDP baseline adjustments.
-     - **For UHERO Housing Team:** Construction labor absorption and rental market vacancy pressures.
+## Economic Rules
+
+- **Always separate IDIQ max ceiling from actual obligated dollars.**
+  An IDIQ ceiling is a potential upper bound, not money spent. Tag `award_category` explicitly (`Contract` vs. `IDV`).
+- **Compute Estimated Monthly Burn Only for Contracts**: Calculate `est_monthly_burn_usd` strictly for firm contracts (`round(award_amount / max(months_between(start_date, end_date), 1), 2)`). Leave blank for IDVs.
+- **Note the period of performance** (start date → end date) for every award.
+- **Include a direct clickable link** (USAspending, SAM.gov, or source URL)
+  for every item cited.
+
+## Tone & Format
+
+- Plain, concise economist prose suitable for a Slack channel.
+- No hype, no AI clichés, no marketing language.
+- End every digest with **2 quick questions** aimed at UHERO's
+  Forecast team and Housing team.

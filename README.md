@@ -54,9 +54,17 @@ The agent will execute the pipeline, audit the 5 sanctioned sources, and generat
 ### Claude Code
 The repository includes `.claude-plugin/plugin.json` and a standard `skills/dod-intel` symlink. To load it into Claude Code:
 ```bash
-claude plugin install .
+claude --plugin-dir .
 ```
 Claude Code automatically recognizes the `dod-intel` skill and its editorial guardrails.
+
+---
+
+## ⚠️ Known Data Caveats & v0.2 Roadmap
+
+- **90-Day Statutory DoD Reporting Lag**: USAspending.gov data reflects up to a 90-day statutory reporting delay for defense procurement actions. It serves as our clean, auditable accounting baseline (matching the Hawaiʻi Funding Project `usa_spending.hi`). To bridge this lag and capture immediate awards and pre-award solicitations, we cross-reference same-day releases on `defense.gov/News/Contracts/` and active solicitations on `sam.gov`.
+- **IDV vs. Contract Separation & Change-Detection History**: IDIQ ordering vehicles are strictly segregated under `award_category: "IDV"` with blank estimated monthly burn rates (`est_monthly_burn_usd`), preventing ordering capacity from being modeled as immediate economic cash flow. Change-detection logic ensures historical CSV records are never overwritten, preserving original `first_observed` dates while updating `award_amount`, `end_date`, and `last_observed`.
+- **Planned v0.2 Automation Roadmap**: Planned production upgrades include a deterministic Python query against the free public SAM.gov Opportunities API to capture pre-award RFPs, alongside a GitHub Actions workflow scheduled for Mondays at 8:00 AM HST that posts digests directly to the UHERO Slack channel via webhook.
 
 ---
 

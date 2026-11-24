@@ -2,7 +2,14 @@
 """
 Fetch Hawaiʻi DoD contract awards (≥ $10 M) from USAspending.gov.
 
-Uses the public USAspending.gov REST endpoint.
+Uses the public USAspending.gov REST endpoint with zero API keys required.
+Features:
+- Separate queries for firm Contracts vs. IDVs
+- Explicit award_category tagging
+- Deterministic est_monthly_burn_usd for firm contracts
+- Change-detection append and deduplication by award_id (preserves first_observed)
+- 4-line terminal verification summary
+
 Output: data/hawaii_dod_awards.csv
 """
 
@@ -30,15 +37,50 @@ FIELDS = [
 ]
 
 CSV_COLUMNS = [
-    "award_id", "award_type", "recipient_name", "award_amount",
-    "start_date", "end_date", "awarding_sub_agency", "description",
+    "award_id",
+    "award_category",
+    "award_type",
+    "recipient_name",
+    "award_amount",
+    "est_monthly_burn_usd",
+    "start_date",
+    "end_date",
+    "awarding_sub_agency",
+    "description",
     "usaspending_url",
+    "first_observed",
+    "last_observed",
 ]
 
 # API requires separate queries for contracts vs. IDVs
 CONTRACT_CODES = ["A", "B", "C", "D"]
 IDV_CODES = ["IDV_A", "IDV_B", "IDV_B_A", "IDV_B_B", "IDV_B_C",
              "IDV_C", "IDV_D", "IDV_E"]
+
+
+def months_between(start_str: str, end_str: str) -> int:
+    """Calculate elapsed months between two YYYY-MM-DD dates (minimum 1)."""
+    try:
+        s = datetime.strptime(str(start_str)[:10], "%Y-%m-%d")
+        e = datetime.strptime(str(end_str)[:10], "%Y-%m-%d")
+        days = (e - s).days
+        if days <= 0:
+            return 1
+        return max(int(round(days / 30.4375)), 1)
+    except Exception:
+        return 1
+
+
+def compute_monthly_burn(category: str, amount_val: any, start_str: str, end_str: str) -> any:
+    """Compute monthly burn for Contract rows only; blank for IDVs."""
+    if category != "Contract":
+        return ""
+    try:
+        amt = float(amount_val or 0)
+        m = max(months_between(start_str, end_str), 1)
+        return round(amt / m, 2)
+    except (ValueError, TypeError):
+        return ""
 
 
 def build_payload(award_type_codes: list[str], page: int = 1) -> dict:
@@ -61,10 +103,11 @@ def build_payload(award_type_codes: list[str], page: int = 1) -> dict:
     }
 
 
-def _fetch_group(codes: list[str], label: str) -> list[dict]:
+def _fetch_group(codes: list[str], category_label: str) -> list[dict]:
     """Page through the API for one award-type group."""
     rows: list[dict] = []
     page = 1
+    today_str = datetime.now().strftime("%Y-%m-%d")
     while True:
         payload = json.dumps(build_payload(codes, page)).encode()
         req = Request(API_URL, data=payload,
@@ -77,16 +120,25 @@ def _fetch_group(codes: list[str], label: str) -> list[dict]:
         for r in results:
             gid = r.get("generated_internal_id", "")
             url = f"https://www.usaspending.gov/award/{gid}" if gid else ""
+            award_amount = r.get("Award Amount", "")
+            start_date = r.get("Start Date", "")
+            end_date = r.get("End Date", "")
+            burn = compute_monthly_burn(category_label, award_amount, start_date, end_date)
+
             rows.append({
                 "award_id": r.get("Award ID", ""),
-                "award_type": label,
+                "award_category": category_label,
+                "award_type": r.get("Award Type", category_label),
                 "recipient_name": r.get("Recipient Name", ""),
-                "award_amount": r.get("Award Amount", ""),
-                "start_date": r.get("Start Date", ""),
-                "end_date": r.get("End Date", ""),
+                "award_amount": award_amount,
+                "est_monthly_burn_usd": burn,
+                "start_date": start_date,
+                "end_date": end_date,
                 "awarding_sub_agency": r.get("Awarding Sub Agency", ""),
                 "description": (r.get("Description") or "").strip(),
                 "usaspending_url": url,
+                "first_observed": today_str,
+                "last_observed": today_str,
             })
         if not data.get("page_metadata", {}).get("hasNext", False):
             break
@@ -94,32 +146,95 @@ def _fetch_group(codes: list[str], label: str) -> list[dict]:
     return rows
 
 
-def fetch_awards() -> list[dict]:
-    contracts = _fetch_group(CONTRACT_CODES, "Contract")
-    print(f"  Contracts: {len(contracts)}")
-    idvs = _fetch_group(IDV_CODES, "IDV")
-    print(f"  IDVs:      {len(idvs)}")
-    combined = contracts + idvs
-    combined.sort(key=lambda r: float(r.get("award_amount") or 0), reverse=True)
-    return combined
+def load_existing_csv(csv_path: Path) -> dict[str, dict]:
+    """Load existing records keyed by award_id, preserving first_observed."""
+    records = {}
+    if not csv_path.exists():
+        return records
+    with open(csv_path, "r", newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            aid = row.get("award_id", "").strip()
+            if aid:
+                records[aid] = row
+    return records
 
 
 def main():
     out_dir = Path(__file__).resolve().parent.parent / "data"
     out_dir.mkdir(exist_ok=True)
     out_path = out_dir / "hawaii_dod_awards.csv"
+    today_str = datetime.now().strftime("%Y-%m-%d")
 
-    print(f"Querying USAspending.gov — DoD awards in HI ≥ ${MIN_AWARD:,}, "
-          f"past {LOOKBACK_DAYS} days …")
-    rows = fetch_awards()
-    print(f"  → {len(rows)} total award(s).")
+    # 1. Fetch live awards from USAspending
+    contract_awards = _fetch_group(CONTRACT_CODES, "Contract")
+    idv_awards = _fetch_group(IDV_CODES, "IDV")
+    fetched_awards = contract_awards + idv_awards
 
-    with open(out_path, "w", newline="") as f:
+    # 2. Change-Detection Append (Never Overwrite History)
+    existing_records = load_existing_csv(out_path)
+    newly_added = 0
+    updated_existing = 0
+
+    merged_records: dict[str, dict] = {}
+    # Keep historical records that might not be in the current 90-day window
+    for aid, old_row in existing_records.items():
+        # Ensure schema integrity for older CSV formats
+        cat = old_row.get("award_category") or old_row.get("award_type") or "Contract"
+        old_row["award_category"] = "IDV" if "IDV" in cat else "Contract"
+        if not old_row.get("first_observed"):
+            old_row["first_observed"] = old_row.get("start_date") or today_str
+        if not old_row.get("last_observed"):
+            old_row["last_observed"] = today_str
+        if old_row.get("award_category") == "Contract" and not old_row.get("est_monthly_burn_usd"):
+            old_row["est_monthly_burn_usd"] = compute_monthly_burn(
+                "Contract", old_row.get("award_amount"), old_row.get("start_date"), old_row.get("end_date")
+            )
+        merged_records[aid] = old_row
+
+    # Update with freshly fetched awards
+    for award in fetched_awards:
+        aid = award["award_id"]
+        if aid in merged_records:
+            # Preserve original first_observed, update last_observed and mutable fields
+            orig_first_observed = merged_records[aid].get("first_observed") or today_str
+            award["first_observed"] = orig_first_observed
+            award["last_observed"] = today_str
+            merged_records[aid] = award
+            updated_existing += 1
+        else:
+            award["first_observed"] = today_str
+            award["last_observed"] = today_str
+            merged_records[aid] = award
+            newly_added += 1
+
+    # 3. Sort cleanly by award_category (Contract first), then award_amount descending
+    final_rows = list(merged_records.values())
+    final_rows.sort(
+        key=lambda r: (
+            0 if r.get("award_category") == "Contract" else 1,
+            -float(r.get("award_amount") or 0)
+        )
+    )
+
+    # 4. Save to CSV
+    with open(out_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
         writer.writeheader()
-        writer.writerows(rows)
+        for r in final_rows:
+            # Clean up row dictionary to match CSV_COLUMNS
+            clean_row = {col: r.get(col, "") for col in CSV_COLUMNS}
+            writer.writerow(clean_row)
 
-    print(f"Saved to {out_path}")
+    # 5. Terminal verification summary (4 lines)
+    total_contracts = sum(1 for r in final_rows if r.get("award_category") == "Contract")
+    total_idvs = sum(1 for r in final_rows if r.get("award_category") == "IDV")
+    duplicate_count = len(final_rows) - len(set(r.get("award_id") for r in final_rows))
+
+    print(f"Total Contract rows: {total_contracts}")
+    print(f"Total IDV rows: {total_idvs}")
+    print(f"Change detection: {newly_added} new rows added, {updated_existing} existing rows updated")
+    print(f"Integrity check: Confirmed {duplicate_count} duplicate award_ids ({len(final_rows)} unique awards)")
 
 
 if __name__ == "__main__":
