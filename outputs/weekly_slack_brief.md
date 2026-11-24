@@ -1,5 +1,6 @@
 # 🏝️ UHERO DoD Intel — Hawaiʻi Weekly Brief
-**Issue #1 · Week of November 18–24, 2026**
+**Issue #1 (Baseline Overview) · Week of November 18–24, 2026**  
+**At a Glance:** **9 active contracts** (**$998.0M** obligated | **~$25.0M/mo** active burn) · **$5B Waterfront MACC** active on SAM.gov · **The Forge** & **HonCC IBAS** expanding on-island 3D printing.
 
 ---
 

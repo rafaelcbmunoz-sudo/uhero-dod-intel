@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UHERO DoD Intel — Methodology, Pipeline &amp; Issue #1 Results</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Open+Sans:wght@400;600;700&family=Trirong:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --uhero-blue: #1D667F;
+      --uhero-teal: #4BACC6;
+      --uhero-orange: #F6A01B;
+      --uhero-cyan: #7EC4CA;
+      --uhero-purple: #8064A2;
+      --uhero-green: #9BBB59;
+      --uhero-gray: #505050;
+      --uhero-beige: #EEECE1;
+      --bg-page: #F7F8FA;
+      --bg-card: #FFFFFF;
+      --border: #E2E6EA;
+      --text-dark: #1F2933;
+      --text-muted: #616E7C;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Open Sans', 'Inter', Arial, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-dark);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header */
+    .hero {
+      background: linear-gradient(125deg, var(--uhero-blue) 0%, var(--uhero-teal) 100%);
+      color: #FFFFFF;
+      padding: 2.75rem 2rem 2.25rem;
+      border-bottom: 4px solid var(--uhero-orange);
+    }
+    .hero-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 999px;
+      padding: 0.25rem 0.85rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 0.85rem;
+    }
+    .hero h1 {
+      font-family: 'Trirong', Georgia, serif;
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin-bottom: 0.45rem;
+    }
+    .hero p {
+      font-size: 1.05rem;
+      color: rgba(255, 255, 255, 0.92);
+      max-width: 780px;
+    }
+
+    /* Navigation Tabs */
+    .nav-bar {
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+    }
+    .nav-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      gap: 0.5rem;
+      padding: 0 2rem;
+      overflow-x: auto;
+    }
+    .nav-tab {
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 0.95rem 1.15rem;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .nav-tab:hover { color: var(--uhero-blue); }
+    .nav-tab.active {
+      color: var(--uhero-blue);
+      border-bottom-color: var(--uhero-orange);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+
+    .section { display: none; }
+    .section.active { display: block; animation: fadeIn 0.2s ease-in; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .section-title {
+      font-family: 'Inter', sans-serif;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--uhero-blue);
+      margin-bottom: 0.4rem;
+    }
+    .section-subtitle {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 1.1rem;
+      margin-bottom: 1.75rem;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--uhero-teal);
+      border-radius: 8px;
+      padding: 1.2rem 1.3rem;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .kpi-card.orange { border-top-color: var(--uhero-orange); }
+    .kpi-card.blue { border-top-color: var(--uhero-blue); }
+    .kpi-card.purple { border-top-color: var(--uhero-purple); }
+    .kpi-card.green { border-top-color: var(--uhero-green); }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+    }
+    .kpi-value {
+      font-family: 'Inter', sans-serif;
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: var(--text-dark);
+      line-height: 1.15;
+    }
+    .kpi-note {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 0.35rem;
+    }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.4rem 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    }
+    .card h3 {
+      font-family: 'Inter', sans-serif;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--uhero-blue);
+      margin-bottom: 0.65rem;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.15rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Methodology Guardrails */
+    .rule-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--uhero-blue);
+      border-radius: 6px;
+      padding: 1.15rem 1.25rem;
+    }
+    .rule-card.accent { border-left-color: var(--uhero-orange); }
+    .rule-card.teal { border-left-color: var(--uhero-teal); }
+    .rule-card.purple { border-left-color: var(--uhero-purple); }
+    .rule-card h4 {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 0.4rem;
+    }
+    .rule-card p {
+      font-size: 0.89rem;
+      color: var(--uhero-gray);
+    }
+
+    /* Callout Banner */
+    .callout {
+      background: var(--uhero-beige);
+      border-left: 4px solid var(--uhero-orange);
+      padding: 1rem 1.25rem;
+      border-radius: 0 6px 6px 0;
+      font-size: 0.9rem;
+      color: var(--text-dark);
+      margin-bottom: 1.5rem;
+    }
+    .callout strong { color: var(--uhero-blue); }
+
+    /* Pipeline Diagram */
+    .pipeline-flow {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: stretch;
+      gap: 0.75rem;
+      margin: 1.25rem 0 1.75rem;
+    }
+    .pipe-step {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--uhero-blue);
+      border-radius: 8px;
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .pipe-step.step2 { border-top-color: var(--uhero-teal); }
+    .pipe-step.step3 { border-top-color: var(--uhero-orange); }
+    .pipe-num {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--uhero-teal);
+      margin-bottom: 0.3rem;
+    }
+    .pipe-step.step3 .pipe-num { color: #C97A00; }
+    .pipe-step h4 {
+      font-family: 'Inter', sans-serif;
+      font-size: 1rem;
+      color: var(--uhero-blue);
+      margin-bottom: 0.5rem;
+    }
+    .pipe-step ul {
+      padding-left: 1.1rem;
+      font-size: 0.85rem;
+      color: var(--uhero-gray);
+    }
+    .pipe-step li { margin-bottom: 0.3rem; }
+    .pipe-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--uhero-teal);
+    }
+    .code-pill {
+      display: inline-block;
+      background: #F1F5F9;
+      border: 1px solid #CBD5E1;
+      border-radius: 4px;
+      padding: 0.12rem 0.45rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.79rem;
+      color: var(--uhero-blue);
+      margin-top: 0.5rem;
+    }
+
+    @media (max-width: 860px) {
+      .pipeline-flow { grid-template-columns: 1fr; }
+      .pipe-arrow { transform: rotate(90deg); padding: 0.25rem 0; }
+    }
+
+    /* Tables */
+    .table-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .filter-group {
+      display: flex;
+      gap: 0.4rem;
+    }
+    .filter-btn {
+      background: #F1F5F9;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.85rem;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--uhero-gray);
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: var(--uhero-blue);
+      border-color: var(--uhero-blue);
+      color: #FFFFFF;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+    }
+    th {
+      text-align: left;
+      background: #F8FAFC;
+      color: var(--uhero-blue);
+      font-family: 'Inter', sans-serif;
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.75rem 0.7rem;
+      border-bottom: 2px solid var(--uhero-teal);
+      white-space: nowrap;
+    }
+    td {
+      padding: 0.7rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:hover td { background: #F9FBFD; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-active { background: #E6F4EA; color: #1E7E34; }
+    .badge-expired { background: #FCE8E6; color: #A50E0E; }
+
+    a { color: var(--uhero-blue); text-decoration: none; font-weight: 600; }
+    a:hover { color: var(--uhero-orange); text-decoration: underline; }
+
+    /* Bar Chart */
+    .chart-row {
+      display: grid;
+      grid-template-columns: 210px 1fr 110px;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.65rem;
+      font-size: 0.84rem;
+    }
+    .chart-label {
+      font-weight: 600;
+      color: var(--text-dark);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chart-track {
+      background: #EEF2F6;
+      border-radius: 4px;
+      height: 20px;
+      overflow: hidden;
+      position: relative;
+    }
+    .chart-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--uhero-blue), var(--uhero-teal));
+      border-radius: 4px;
+      transition: width 0.35s ease;
+    }
+    .chart-fill.expired {
+      background: #CBD5E1;
+    }
+    .chart-val {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      color: var(--uhero-blue);
+    }
+
+    @media (max-width: 640px) {
+      .chart-row { grid-template-columns: 1fr; gap: 0.25rem; }
+      .chart-val { text-align: left; }
+    }
+
+    .source-list {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+    .source-chip {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.84rem;
+    }
+    .source-chip strong { display: block; color: var(--uhero-blue); margin-bottom: 0.15rem; }
+
+    footer {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 1.25rem 2rem 2.5rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-badge">UHERO Claudeathon Demo · Issue #1</div>
+    <h1>UHERO DoD Intel: Hawaiʻi Procurement &amp; Tech Tracker</h1>
+    <p>Automated tracking of Hawaiʻi Department of Defense contract obligations (≥ $10M), active monthly burn rates, pre-award solicitations, and advanced manufacturing partnerships.</p>
+  </div>
+</header>
+
+<nav class="nav-bar" aria-label="Demo sections">
+  <div class="nav-inner">
+    <button class="nav-tab active" onclick="showTab('results', this)">1. Live Results (Issue #1)</button>
+    <button class="nav-tab" onclick="showTab('methodology', this)">2. Economist Methodology</button>
+    <button class="nav-tab" onclick="showTab('pipeline', this)">3. Technical Pipeline</button>
+    <button class="nav-tab" onclick="showTab('osint', this)">4. Solicitations &amp; Adv. Mfg</button>
+  </div>
+</nav>
+
+<main class="container">
+
+  <!-- TAB 1: RESULTS -->
+  <section id="results" class="section active">
+    <h2 class="section-title">Issue #1 Results: Active Hawaiʻi DoD Contracts (≥ $10M)</h2>
+    <p class="section-subtitle">Pulled from USAspending.gov (90-day window, place of performance = HI). Filtered to isolate active spending from historical closeout modifications.</p>
+
+    <div class="kpi-grid">
+      <div class="kpi-card blue">
+        <div class="kpi-label">Active Obligated Total</div>
+        <div class="kpi-value">$998.0M</div>
+        <div class="kpi-note">Across 9 active DoD-funded contracts</div>
+      </div>
+      <div class="kpi-card orange">
+        <div class="kpi-label">Active Monthly Burn</div>
+        <div class="kpi-value">$25.04M<span style="font-size:1rem;font-weight:600">/mo</span></div>
+        <div class="kpi-note">Obligated ÷ Period of Performance months</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Expired / Closeout Filtered</div>
+        <div class="kpi-value">4 <span style="font-size:1rem;font-weight:600">($344.4M)</span></div>
+        <div class="kpi-note">Excluded from active burn ($6.30M/mo phantom burn removed)</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-label">IDV Master Vehicles</div>
+        <div class="kpi-value">0</div>
+        <div class="kpi-note">Separated from firm orders; burn left blank for IDVs</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-controls">
+        <div>
+          <h3 style="margin-bottom:0.15rem">Estimated Monthly Burn by Award</h3>
+          <span style="font-size:0.82rem;color:var(--text-muted)">Comparing active contracts against filtered 2019–2025 closeout modifications</span>
+        </div>
+        <div class="filter-group">
+          <button class="filter-btn active" onclick="filterAwards('Active', this)">Active Only (9)</button>
+          <button class="filter-btn" onclick="filterAwards('All', this)">Show All 13 (incl. Expired)</button>
+        </div>
+      </div>
+      <div id="burn-chart"></div>
+    </div>
+
+    <div class="card">
+      <h3>Award Ledger (<code style="font-size:0.85rem">data/hawaii_dod_awards.csv</code>)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Award ID</th>
+              <th>Status</th>
+              <th>Recipient</th>
+              <th style="text-align:right">Obligated</th>
+              <th style="text-align:right">Est. Burn</th>
+              <th>Period of Performance</th>
+              <th>Description</th>
+              <th>Link</th>
+            </tr>
+          </thead>
+          <tbody id="awards-tbody"></tbody>
+        </table>
+      </div>
+      <p style="font-size:0.8rem;color:var(--text-muted);margin-top:0.85rem;">
+        <strong>Note on Reporting Feeds:</strong> GSA-awarded (prefix <code>47QF</code>) DoD-funded contracts report to USAspending via real-time FPDS commercial feeds, whereas direct military branch commands (Army, Navy, Air Force) follow standard 90-day statutory delayed reporting pipelines.
+      </p>
+    </div>
+  </section>
+
+  <!-- TAB 2: METHODOLOGY -->
+  <section id="methodology" class="section">
+    <h2 class="section-title">Economist Methodology &amp; Guardrails</h2>
+    <p class="section-subtitle">Designed so procurement data maps cleanly into state macroeconomic forecasting and housing demand analysis without distortion.</p>
+
+    <div class="callout">
+      <strong>Core Audit Insight:</strong> During validation, 4 of the 13 contracts returned by the 90-day query had performance periods ending between 2022 and June 2026—triggered by administrative closeout or de-obligation modifications. Filtering them out lowered estimated active monthly burn from a distorted <strong>$31.35M/mo</strong> to a true <strong>$25.04M/mo</strong>.
+    </div>
+
+    <div class="grid-2">
+      <div class="rule-card">
+        <h4>1. Separate IDIQ Ceilings from Obligated Dollars</h4>
+        <p>Multi-year IDIQ/IDV master contracts (like a $5B Waterfront MACC or $249M A-E IDIQ) represent maximum legal ordering authority, not immediate economic stimulus. The pipeline queries Contracts (<code>A, B, C, D</code>) and IDVs (<code>IDV_A–E</code>) separately, tagging <code>award_category</code> explicitly and leaving monthly burn blank for IDVs.</p>
+      </div>
+      <div class="rule-card accent">
+        <h4>2. Filter Expired Contracts &amp; Closeout Mods</h4>
+        <p>Every record is evaluated against today's date: contracts with <code>end_date &gt;= today</code> are tagged <code>Active</code>; older awards receiving administrative adjustments are tagged <code>Expired/Closeout Mod</code> and excluded from active burn calculations and the main brief table.</p>
+      </div>
+      <div class="rule-card teal">
+        <h4>3. Deterministic Monthly Burn Pacing</h4>
+        <p>For <code>Active</code> firm contracts only, estimated monthly burn is calculated as <code>round(award_amount / max(months_between(start_date, end_date), 1), 2)</code>. This gives forecasters a consistent monthly run-rate rather than attributing a 4-year award to a single quarter.</p>
+      </div>
+      <div class="rule-card purple">
+        <h4>4. Bridge the 90-Day DoD Reporting Lag</h4>
+        <p>Direct DoD agencies carry up to a 90-day statutory delay on USAspending.gov. To close that blind spot and capture pre-award pipeline activity, the workflow pairs USAspending's accounting backbone with targeted searches across 5 official primary sources.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: PIPELINE -->
+  <section id="pipeline" class="section">
+    <h2 class="section-title">Technical Pipeline Architecture</h2>
+    <p class="section-subtitle">Standard Python 3 implementation using public endpoints, change-detection CSV storage, and agent-compatible skill definitions.</p>
+
+    <div class="pipeline-flow">
+      <div class="pipe-step">
+        <div>
+          <div class="pipe-num">Step 1 · Automated Extract</div>
+          <h4>USAspending.gov REST API</h4>
+          <ul>
+            <li>Two separate <code>POST</code> queries: firm Contracts vs. IDVs.</li>
+            <li>Filters: DoD funding, Place of Performance = <code>HI</code>, ≥ $10M, 90-day window.</li>
+            <li>Computes <code>status</code> and <code>est_monthly_burn_usd</code>.</li>
+          </ul>
+        </div>
+        <div><span class="code-pill">scripts/fetch_usaspending.py</span></div>
+      </div>
+
+      <div class="pipe-arrow">→</div>
+
+      <div class="pipe-step step2">
+        <div>
+          <div class="pipe-num">Step 2 · Append &amp; Deduplicate</div>
+          <h4>History-Preserving CSV</h4>
+          <ul>
+            <li>Loads existing rows keyed by <code>award_id</code> before writing.</li>
+            <li>Preserves original <code>first_observed</code> date; updates <code>last_observed</code> and amounts.</li>
+            <li>Confirms 0 duplicate <code>award_id</code>s on every run.</li>
+          </ul>
+        </div>
+        <div><span class="code-pill">data/hawaii_dod_awards.csv</span></div>
+      </div>
+
+      <div class="pipe-arrow">→</div>
+
+      <div class="pipe-step step3">
+        <div>
+          <div class="pipe-num">Step 3 · Synthesis &amp; Brief</div>
+          <h4>5-Source Verification &amp; Output</h4>
+          <ul>
+            <li>Combines active CSV ledger with 5 primary official sources.</li>
+            <li><strong>Week 1:</strong> Full baseline overview. <strong>Week 2+:</strong> Flags only <code>🆕 NEW</code> awards (via <code>first_observed</code>) and new 7-day bids.</li>
+            <li>Outputs concise, first-glance Slack digest with verified 200 OK links.</li>
+          </ul>
+        </div>
+        <div><span class="code-pill">outputs/weekly_slack_brief.md</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>5 Sanctioned Primary Sources</h3>
+      <p style="font-size:0.88rem;color:var(--text-muted)">All qualitative solicitation and advanced manufacturing items are restricted strictly to these 5 official sources:</p>
+      <ul class="source-list">
+        <li class="source-chip"><strong>1. SAM.gov</strong>Active RFPs, pre-solicitations, and MACC notices in Hawaiʻi.</li>
+        <li class="source-chip"><strong>2. Defense.gov Contracts</strong>Daily Pentagon announcements ($7.5M+ threshold).</li>
+        <li class="source-chip"><strong>3. DVIDS Hub</strong>INDOPACOM &amp; Pacific Fleet operational releases.</li>
+        <li class="source-chip"><strong>4. UH News (hawaii.edu)</strong>UH Mānoa &amp; HonCC defense R&amp;D and workforce grants.</li>
+        <li class="source-chip"><strong>5. HTDC (htdc.org)</strong>Hawaiʻi Technology Development Corp. dual-use programs.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- TAB 4: SOLICITATIONS & ADV MFG -->
+  <section id="osint" class="section">
+    <h2 class="section-title">Solicitations &amp; Advanced Manufacturing Watch</h2>
+    <p class="section-subtitle">Forward-looking construction pipeline and point-of-need manufacturing partnerships with verified canonical links.</p>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Pre-Award Solicitations &amp; Major IDIQs (SAM.gov)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Vehicle / Notice</th>
+              <th>Agency / Scope</th>
+              <th>Link</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>$5B Waterfront MACC</strong><br><span style="font-size:0.78rem;color:var(--text-muted)">N62478-26-R-4061</span></td>
+              <td>NAVFAC Hawaii unrestricted DB/DBB IDIQ for piers, wharves, dry docks, and dredging across HI &amp; Wake Island.</td>
+              <td><a href="https://sam.gov/opp/0c74d47f39154f94a9fcbde1806391d1/view" target="_blank" rel="noopener">SAM.gov</a></td>
+            </tr>
+            <tr>
+              <td><strong>SDVOSB Waterfront MACC</strong><br><span style="font-size:0.78rem;color:var(--text-muted)">N62478-26-R-4059</span></td>
+              <td>NAVFAC Hawaii small business set-aside for Oʻahu military construction.</td>
+              <td><a href="https://sam.gov/opp/e48a94c134e9432eb8ffbc8084adeaba/view" target="_blank" rel="noopener">SAM.gov</a></td>
+            </tr>
+            <tr>
+              <td><strong>Waterfront A-E IDIQ ($249M)</strong><br><span style="font-size:0.78rem;color:var(--text-muted)">MNBMcD Waterfront JV</span></td>
+              <td>Award notice for Pearl Harbor and regional MILCON architectural-engineering design.</td>
+              <td><a href="https://sam.gov/opp/f59867a48b7f4a388ddc6cc125dbb4e3/view" target="_blank" rel="noopener">SAM.gov</a></td>
+            </tr>
+            <tr>
+              <td><strong>HIANG Munitions Facility</strong><br><span style="font-size:0.78rem;color:var(--text-muted)">W912J625R0001</span></td>
+              <td>National Guard Bureau small-business RFP at Joint Base Pearl Harbor-Hickam.</td>
+              <td><a href="https://sam.gov/opp/a21cef4a24ef486eb349cc097905544b/view" target="_blank" rel="noopener">SAM.gov</a></td>
+            </tr>
+            <tr>
+              <td><strong>USAG-HI Water Privatization</strong><br><span style="font-size:0.78rem;color:var(--text-muted)">SP060020R0802</span></td>
+              <td>DLA Energy utility privatization across Oʻahu Army installations.</td>
+              <td><a href="https://sam.gov/opp/d3e5a585c7714969909178837955240c/view" target="_blank" rel="noopener">SAM.gov</a></td>
+            </tr>
+            <tr>
+              <td><strong>Marine Resource Tech Svcs</strong><br><span style="font-size:0.78rem;color:var(--text-muted)">N6274227R1801</span></td>
+              <td>NAVFAC Pacific multi-award IDIQ spanning HI, Guam, and CNMI.</td>
+              <td><a href="https://sam.gov/search/?index=opp&page=1&sort=-modifiedDate&pageSize=25&keywords=N6274227R1801" target="_blank" rel="noopener">SAM.gov</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>Advanced Manufacturing, 3D Printing &amp; Robotics</h3>
+        <div style="display:flex;flex-direction:column;gap:0.9rem;">
+          <div class="rule-card teal">
+            <h4>The Forge (Schofield Barracks)</h4>
+            <p>USINDOPACOM / DoD IBAS joint-force advanced manufacturing hub fabricating long-lead replacement parts on-island via metal/polymer 3D printing and CNC machining. <a href="https://www.dvidshub.net/news/544594/usindopacom-commander-attends-soft-opening-forge-advanced-manufacturing-facility-hawaii" target="_blank" rel="noopener">DVIDS Release →</a></p>
+          </div>
+          <div class="rule-card">
+            <h4>RIMPAC Operational Additive Manufacturing</h4>
+            <p>NPS CAMRE and FLEETWERX fielded point-of-need 3D printing aboard USS <em>Essex</em> and USS <em>Theodore Roosevelt</em>, fabricating mission components linked to The Forge. <a href="https://www.dvidshub.net/news/573780/nswc-corona-assists-with-advanced-manufacturing-during-rimpac-2026" target="_blank" rel="noopener">DVIDS Report →</a></p>
+          </div>
+          <div class="rule-card purple">
+            <h4>UH Mānoa Applied Defense R&amp;D</h4>
+            <p>College of Engineering labs executing defense research in point-of-need sensors, wearable electronics, and materials science with DEVCOM CBC. <a href="https://www.hawaii.edu/news/2025/10/02/advanced-manufacturing-initiative/" target="_blank" rel="noopener">UH News →</a></p>
+          </div>
+          <div class="rule-card accent">
+            <h4>HonCC IBAS Workforce Pipeline ($7M+)</h4>
+            <p>Honolulu Community College training local machinists, welders, and additive technicians to supply The Forge and PHNSY. <a href="https://www.hawaii.edu/news/2025/08/07/advanced-manufacturing-training-program-at-honolulu-cc/" target="_blank" rel="noopener">UH News →</a> · <a href="https://www.htdc.org/" target="_blank" rel="noopener">HTDC →</a></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  UHERO DoD Intel · University of Hawaiʻi Economic Research Organization · Data pulled Nov 23, 2026 from USAspending.gov, SAM.gov, DVIDS, UH News, and HTDC.
+</footer>
+
+<script>
+  const AWARDS = [
+    { id: "47QFCA23F0046", status: "Active", recipient: "AMENTUM SERVICES, INC.", amount: 243482962.0, burn: 5180488.55, start: "2023-09-25", end: "2027-08-31", desc: "INDOPACOM Technology Experimentation & Mgmt (ITEAMS)", url: "https://www.usaspending.gov/award/CONT_AWD_47QFCA23F0046_4732_GS00Q14OADU140_4732" },
+    { id: "47QFCA20F0066", status: "Active", recipient: "INNOVATIVE MANAGEMENT CONCEPTS", amount: 242256949.56, burn: 3105858.33, start: "2020-09-17", end: "2027-04-03", desc: "C4 & IT System Support — ESIM & Subordinate Units", url: "https://www.usaspending.gov/award/CONT_AWD_47QFCA20F0066_4732_47QTCH18D0028_4732" },
+    { id: "47QFCA24F0039", status: "Active", recipient: "LEIDOS, INC.", amount: 201346262.65, burn: 6711542.09, start: "2024-09-06", end: "2027-03-05", desc: "Army Global Unified Network (AGUN) Increment 1", url: "https://www.usaspending.gov/award/CONT_AWD_47QFCA24F0039_4732_47QTCK18D0008_4732" },
+    { id: "47QFEA20F0016", status: "Expired/Closeout Mod", recipient: "HII MISSION TECHNOLOGIES CORP", amount: 157280052.09, burn: null, start: "2020-09-17", end: "2025-09-16", desc: "DON Systems Design, Engineering & O&M — CUS", url: "https://www.usaspending.gov/award/CONT_AWD_47QFEA20F0016_4732_GS00Q14OADU310_4732" },
+    { id: "47QFCA19F0011", status: "Expired/Closeout Mod", recipient: "AMENTUM SERVICES, INC.", amount: 126949546.09, burn: null, start: "2019-03-22", end: "2024-03-21", desc: "INDOPACOM Support Services (Closeout Mod)", url: "https://www.usaspending.gov/award/CONT_AWD_47QFCA19F0011_4732_GS00Q14OADU140_4732" },
+    { id: "47QFCA25F0010", status: "Active", recipient: "DELOITTE CONSULTING LLP", amount: 120067538.0, burn: 4140259.93, start: "2025-03-01", end: "2027-07-31", desc: "Enterprise Professional Services — USINDOPACOM", url: "https://www.usaspending.gov/award/CONT_AWD_47QFCA25F0010_4732_GS00Q14OADU113_4732" },
+    { id: "47QFCA21C0021", status: "Active", recipient: "CHESAPEAKE TECHNOLOGY INT'L", amount: 89238633.0, burn: 1352100.50, start: "2021-08-06", end: "2027-02-05", desc: "CTI MAESTRO — SBIR Phase III", url: "https://www.usaspending.gov/award/CONT_AWD_47QFCA21C0021_4732_-NONE-_-NONE-" },
+    { id: "47QFCA24F0005", status: "Active", recipient: "CACI, INC. - FEDERAL", amount: 46824723.0, burn: 1300686.75, start: "2024-01-12", end: "2027-01-11", desc: "GENMOD Acquisition Support", url: "https://www.usaspending.gov/award/CONT_AWD_47QFCA24F0005_4732_47QTCK18D0009_4732" },
+    { id: "47QFPA19F0060", status: "Expired/Closeout Mod", recipient: "LEIDOS, INC.", amount: 38564013.66, burn: null, start: "2019-08-06", end: "2022-03-31", desc: "C5ISRO Engineering & Technical Support", url: "https://www.usaspending.gov/award/CONT_AWD_47QFPA19F0060_4732_GS00Q14OADU122_4732" },
+    { id: "140D0426C0004", status: "Active", recipient: "TEYA SUPPORT SERVICES LLC", amount: 22212836.31, burn: 1057754.11, start: "2026-02-12", end: "2027-11-22", desc: "Modular Facility — Site Work, Design, Fab & Lease", url: "https://www.usaspending.gov/award/CONT_AWD_140D0426C0004_1406_-NONE-_-NONE-" },
+    { id: "47QFPA21F0045", status: "Expired/Closeout Mod", recipient: "VALIANT GLOBAL DEFENSE SVCS", amount: 21559552.26, burn: null, start: "2021-07-01", end: "2026-06-30", desc: "INDOPACOM Technical Mgmt & Analytic Support", url: "https://www.usaspending.gov/award/CONT_AWD_47QFPA21F0045_4732_GS00Q14OADU139_4732" },
+    { id: "47QFPA26F0006", status: "Active", recipient: "LEIDOS, INC.", amount: 20137228.21, burn: 1678102.35, start: "2026-04-01", end: "2027-03-31", desc: "TO24 C5ISRO-II OY4 Enduring Support", url: "https://www.usaspending.gov/award/CONT_AWD_47QFPA26F0006_4732_47QFPA22D0003_4732" },
+    { id: "47QFLA25F0087", status: "Active", recipient: "MI TECHNICAL SOLUTIONS, INC.", amount: 12435200.01, burn: 518133.33, start: "2025-09-30", end: "2027-09-29", desc: "SCORE Modular — PACFLT", url: "https://www.usaspending.gov/award/CONT_AWD_47QFLA25F0087_4732_47QFLA25D0003_4732" }
+  ];
+
+  function showTab(id, btn) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  function fmtM(val) {
+    return '$' + (val / 1e6).toFixed(1) + 'M';
+  }
+
+  function renderAwards(mode) {
+    const filtered = mode === 'Active' ? AWARDS.filter(a => a.status === 'Active') : AWARDS;
+
+    // Render Chart (sorted by monthly burn desc, expired at bottom)
+    const chartSorted = [...filtered].sort((a, b) => (b.burn || 0) - (a.burn || 0));
+    const maxBurn = Math.max(...AWARDS.map(a => a.burn || 0));
+    const chartEl = document.getElementById('burn-chart');
+    chartEl.innerHTML = chartSorted.map(a => {
+      const pct = a.burn ? Math.max((a.burn / maxBurn) * 100, 3) : 100;
+      const isExp = a.status !== 'Active';
+      const labelText = a.burn ? `$${(a.burn / 1e6).toFixed(2)}M/mo` : 'Filtered ($0)';
+      return `
+        <div class="chart-row">
+          <div class="chart-label" title="${a.recipient}">${a.recipient} (${a.id.slice(-5)})</div>
+          <div class="chart-track">
+            <div class="chart-fill ${isExp ? 'expired' : ''}" style="width:${pct}%"></div>
+          </div>
+          <div class="chart-val" style="${isExp ? 'color:#94A3B8;font-weight:500' : ''}">${labelText}</div>
+        </div>
+      `;
+    }).join('');
+
+    // Render Table
+    const tbody = document.getElementById('awards-tbody');
+    tbody.innerHTML = filtered.map(a => {
+      const isActive = a.status === 'Active';
+      const badge = isActive
+        ? '<span class="badge badge-active">Active</span>'
+        : '<span class="badge badge-expired">Expired/Closeout</span>';
+      const burnCell = a.burn ? `$${(a.burn / 1e6).toFixed(2)}M/mo` : '—';
+      return `
+        <tr>
+          <td><code>${a.id}</code></td>
+          <td>${badge}</td>
+          <td><strong>${a.recipient}</strong></td>
+          <td class="num">${fmtM(a.amount)}</td>
+          <td class="num" style="color:${isActive ? 'var(--uhero-blue)' : 'var(--text-muted)'}">${burnCell}</td>
+          <td style="white-space:nowrap">${a.start.slice(0,7)} → ${a.end.slice(0,7)}</td>
+          <td>${a.desc}</td>
+          <td><a href="${a.url}" target="_blank" rel="noopener">USAspending</a></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function filterAwards(mode, btn) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderAwards(mode);
+  }
+
+  renderAwards('Active');
+</script>
+</body>
+</html>

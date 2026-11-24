@@ -65,8 +65,16 @@ Combine the CSV data with search results to produce
 - **Include a direct clickable link** (USAspending, SAM.gov, or source URL)
   for every item cited.
 
+## Issue #1 Overview vs. Weekly Delta Rule
+
+- **Issue #1 (Week 1 Baseline):** Provide a complete baseline overview of active Hawaiʻi DoD awards (≥ $10M), active solicitations, and advanced manufacturing initiatives.
+- **Issue #2+ (Subsequent Weeks — Delta Only):** Show **only what is new** since the previous brief and flag new items (`🆕 NEW`):
+  - **Awards:** Report only rows in `data/hawaii_dod_awards.csv` where `first_observed` is from the current 7-day cycle (or where `award_amount`/`end_date` changed). If none, state `No new ≥ $10M awards this week` in one line alongside the current active total and monthly burn.
+  - **Solicitations & Adv. Mfg:** Report only new bids or releases from the past 7 days.
+
 ## Tone & Format
 
+- Keep the Slack message simple, scannable, and easy to read at first glance (1-line **At a Glance** headline at the top, tight bullets/table, direct links).
 - Plain, concise economist prose suitable for a Slack channel.
 - No hype, no AI clichés, no generic questions.
 - Deliver verified data, burn rates, and timeline facts directly; let the economists draw their own analytical conclusions.
