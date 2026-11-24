@@ -1,27 +1,5 @@
-# Python
 .venv/
-venv/
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-
-# macOS
 .DS_Store
-
-# Raw data (large / proprietary xlsx files)
-data/raw/*.xlsx
-
-# SQLite WAL files
-data/*.db-shm
-data/*.db-wal
-
-# Env
-.env
-*.env
-
-# Jupyter
-.ipynb_checkpoints/
-
-# Output artifacts (optional: comment out to track outputs in git)
-# outputs/
+*.pyc
+*.Rhistory
