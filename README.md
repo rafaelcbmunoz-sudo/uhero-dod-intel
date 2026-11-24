@@ -114,11 +114,9 @@ The agent or researcher queries **strictly five official primary sources** for d
    - Every single award, solicitation, or news item must include a direct clickable URL.
 4. **Tone**:
    - Objective, concise economist prose formatted for Slack reading.
-   - No marketing hype or generic AI buzzwords.
-5. **Team Integration**:
-   - Every digest ends with two targeted questions:
-     - **For UHERO Forecast Team**: Contract expirations, re-competes, and GDP baseline adjustments.
-     - **For UHERO Housing Team**: Construction workforce surges, military housing demand, and local rental vacancy pressures.
+   - No marketing hype, AI clichés, or unsolicited questions.
+5. **Data-First Focus**:
+   - Deliver clean, structured data and verified developments directly so economists can interpret and integrate them into their models.
 
 ---
 

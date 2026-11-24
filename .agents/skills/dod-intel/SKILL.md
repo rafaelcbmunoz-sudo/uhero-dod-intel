@@ -68,6 +68,5 @@ Combine the CSV data with search results to produce
 ## Tone & Format
 
 - Plain, concise economist prose suitable for a Slack channel.
-- No hype, no AI clichés, no marketing language.
-- End every digest with **2 quick questions** aimed at UHERO's
-  Forecast team and Housing team.
+- No hype, no AI clichés, no generic questions.
+- Deliver verified data, burn rates, and timeline facts directly; let the economists draw their own analytical conclusions.
