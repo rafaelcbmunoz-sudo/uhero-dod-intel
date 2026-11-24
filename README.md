@@ -1,7 +1,7 @@
 # UHERO DoD Intel (`uhero-dod-intel`)
 
 > **Hawaiʻi Department of Defense Procurement & Advanced Manufacturing Intelligence Tracker**  
-> Built for the University of Hawaiʻi Economic Research Organization (UHERO). Compatible with both **Google Antigravity** and **Claude Code**.
+> Built for the University of Hawaiʻi Economic Research Organization (UHERO). Runs unattended in the cloud via **GitHub Actions** and interactively as a skill in **Google Antigravity** and **Claude Code**.
 
 ---
 
@@ -14,6 +14,7 @@ Department of Defense (DoD) spending is one of the three primary pillars of the 
 
 `uhero-dod-intel` automates a concise weekly intelligence pipeline that tracks:
 - **Active DoD Contracts & IDVs (≥ $10M)** in Hawaiʻi with deterministic monthly burn pacing.
+- **Pre-Award DoD Solicitations & Notices** in Hawaiʻi via the SAM.gov Opportunities v2 API.
 - **Advanced Manufacturing & Robotics Partnerships** across the local defense-tech ecosystem.
 - **Macroeconomic impacts** with pure, concise data-first economist metrics (obligated totals, monthly burn rates, timelines) with zero unsolicited questions or hype.
 
@@ -53,67 +54,57 @@ uhero-dod-intel/
 
 ---
 
-## 🧠 Using as an Integrated AI Skill
+## ☁️ Cloud Automation & AI Skill Usage
 
-This repository is pre-configured to operate as a native, auto-discoverable skill across modern AI agent environments:
+### Cloud Execution (GitHub Actions — Primary)
+[`.github/workflows/weekly_dod_brief.yml`](.github/workflows/weekly_dod_brief.yml) runs automatically in GitHub's cloud every **Monday at 8:00 AM HST** (`0 18 * * 1` UTC) and supports manual on-demand runs via **Actions → UHERO DoD Intel Weekly Brief → Run workflow**:
+1. Pulls updated USAspending awards, SAM.gov Hawaiʻi DoD opportunities, and UH News / DVIDS feeds.
+2. Generates the Issue #2+ delta brief flagging only `🆕` items from the past 7 days.
+3. Commits updated CSVs and `outputs/weekly_slack_brief.md` back to `main`.
+4. Posts the formatted Block Kit digest directly to UHERO Slack via `SLACK_WEBHOOK_URL` and `SAM_API_KEY` stored in GitHub Repository Secrets.
 
-### Google Antigravity
-Antigravity automatically discovers and activates the skill from `.agents/skills/dod-intel/SKILL.md`. When working in Antigravity, you can prompt:
-> *"Run our weekly Hawaiʻi DoD intel brief"*  
-Antigravity also supports scheduled background automations (e.g., Mondays at 8:00 AM HST) to run the pipeline and post to Slack automatically when your machine is awake.
-
-### Claude Code
-The repository includes `.claude-plugin/plugin.json` and a standard `skills/dod-intel` symlink. To load it into Claude Code:
-```bash
-claude --plugin-dir .
-```
-Claude Code automatically recognizes the `dod-intel` skill and its editorial guardrails.
-
----
-
-## ⚠️ Known Data Caveats & v0.2 Roadmap
-
-- **90-Day DoD Reporting Lag vs. Real-Time GSA Feeds**: Direct military branch commands (Army, Navy, Air Force) carry up to a 90-day statutory reporting delay on USAspending.gov, whereas GSA-awarded (`47QF`) DoD-funded contracts appear via near-real-time commercial FPDS feeds. To bridge this lag and capture pre-award bids, we pair the CSV pull with targeted queries across `defense.gov/News/Contracts/` and `sam.gov`.
-- **Active vs. Closeout Filtering & IDV Separation**: Every record is tagged as `Active` (`end_date >= today`) or `Expired/Closeout Mod`. Monthly burn (`est_monthly_burn_usd`) is computed **strictly for Active firm Contracts** and left blank for IDVs and expired closeouts. History-preserving change detection tracks `first_observed` and `last_observed` dates without duplicating rows.
-- **Cloud & Local Slack Automation (v0.2 Live)**: Direct Slack Block Kit webhook delivery (`scripts/post_to_slack.py`), deterministic SAM.gov Opportunities v2 API querying (`scripts/fetch_sam_opportunities.py`), open UH News/DVIDS feed aggregation (`scripts/fetch_adv_mfg_feeds.py`), and scheduled cloud execution via GitHub Actions (`.github/workflows/weekly_dod_brief.yml`, Mondays at 8:00 AM HST) are all live. Add `SAM_API_KEY` and `SLACK_WEBHOOK_URL` to GitHub Repository Secrets to enable unattended cloud runs.
+### Google Antigravity & Claude Code (Interactive)
+- **Google Antigravity:** Automatically discovers the skill from `.agents/skills/dod-intel/SKILL.md`. Prompt *"Run our weekly Hawaiʻi DoD intel brief"* to perform deep-dive searches across all 5 primary sources (including `htdc.org` and `defense.gov`) and refresh the brief.
+- **Claude Code:** Uses `.claude-plugin/plugin.json` and the `skills/dod-intel` symlink. Load locally with:
+  ```bash
+  claude --plugin-dir .
+  ```
 
 ---
 
-## ⚙️ How It Works (Weekly Pipeline)
+## ⚙️ How It Works (3-Stage Pipeline)
 
 ```mermaid
 flowchart LR
-    A[USAspending.gov REST API] -->|fetch_usaspending.py| B[(data/hawaii_dod_awards.csv)]
-    C[5 Official Primary Sources] -->|Search Agent| D[Curated 7-Day Updates]
-    B --> E[Weekly Brief Generator]
-    D --> E
-    E --> F[outputs/weekly_slack_brief.md]
-    F -->|post_to_slack.py| G[UHERO Slack Channel]
+    A[USAspending.gov REST API] -->|fetch_usaspending.py| D[(data/hawaii_dod_awards.csv)]
+    B[SAM.gov Opportunities v2 API] -->|fetch_sam_opportunities.py| E[(data/hawaii_sam_opps.csv)]
+    C[UH News WP JSON & DVIDS RSS] -->|fetch_adv_mfg_feeds.py| F[(data/hawaii_adv_mfg_news.csv)]
+    D --> G[generate_delta_brief.py]
+    E --> G
+    F --> G
+    G --> H[outputs/weekly_slack_brief.md]
+    H -->|post_to_slack.py| I[UHERO Slack Channel]
 ```
 
-### Step 1: Pull & Deduplicate Official Award Data
-```bash
-python3 scripts/fetch_usaspending.py
-```
-- Runs two separate `POST` queries against USAspending.gov (`Contract` codes `A–D` vs. `IDV` codes `IDV_A–E`) for DoD funding in Hawaiʻi (`HI`) ≥ $10M over the past 90 days.
-- Flags `status` (`Active` vs. `Expired/Closeout Mod`) and computes `est_monthly_burn_usd` only on `Active` firm contracts.
-- Merges into `data/hawaii_dod_awards.csv` by `award_id`, preserving `first_observed` for weekly delta detection.
+### Stage 1: Deterministic Data Ingestion & Deduplication
+- **`scripts/fetch_usaspending.py`**: Runs two separate `POST` queries (`Contract` codes `A–D` vs. `IDV` codes `IDV_A–E`) for DoD funding in Hawaiʻi (`HI`) ≥ $10M over the past 90 days. Tags `status` (`Active` vs. `Expired/Closeout Mod`), computes `est_monthly_burn_usd` strictly on `Active` contracts, and preserves `first_observed` / `last_observed`.
+- **`scripts/fetch_sam_opportunities.py`**: Queries `api.sam.gov/opportunities/v2/search` (`state=HI`, past 30 days, `limit=100` in a single API call), filters strictly for `DEPT OF DEFENSE`, and deduplicates by `notice_id`.
+- **`scripts/fetch_adv_mfg_feeds.py`**: Queries open UH News (`wp-json/wp/v2/posts`) and DVIDS RSS (`dvidshub.net/rss/news`) using strict DoD + advanced manufacturing / IBAS / robotics word-boundary matching.
 
-### Step 2: Targeted 5-Source OSINT Scan
-Queries **strictly five official primary sources**:
-1. **[SAM.gov](https://sam.gov)**: Active solicitations, RFPs, and MACC notices in Hawaiʻi.
-2. **[Defense.gov Contracts](https://www.defense.gov/News/Contracts/)**: Daily Pentagon contract announcements ($7.5M+ threshold).
-3. **[DVIDS Hub (dvidshub.net)](https://www.dvidshub.net)**: INDOPACOM / Pacific Fleet advanced manufacturing stories.
-4. **[University of Hawaiʻi News (hawaii.edu/news)](https://www.hawaii.edu/news/)**: UH Mānoa & HonCC defense R&D and IBAS workforce training.
-5. **[HTDC (htdc.org)](https://www.htdc.org)**: Hawaiʻi Technology Development Corporation dual-use manufacturing programs.
+### Stage 2: Baseline vs. Delta Brief Generation
+- **`scripts/generate_delta_brief.py`**: Summarizes live active portfolio totals (`Active` obligated dollars and monthly burn) and flags only `🆕` items from the past 7 days (`--mode delta`), or renders the full portfolio overview (`--mode baseline`).
+- **5 Sanctioned Primary Sources** (for both automated feeds and interactive Antigravity checks): `sam.gov`, `defense.gov/News/Contracts/`, `dvidshub.net`, `hawaii.edu/news`, and `htdc.org`.
 
-### Step 3: Baseline vs. Delta Slack Delivery
-- **Issue #1 (Baseline):** Full overview of active awards, solicitations, and advanced manufacturing.
-- **Issue #2+ (Subsequent Weeks):** Flags only `🆕 NEW` items (`first_observed` within the past 7 days, changed amounts/dates, and new 7-day bids/news).
-- Post to Slack via Block Kit:
-```bash
-python3 scripts/post_to_slack.py
-```
+### Stage 3: Slack Block Kit Delivery
+- **`scripts/post_to_slack.py`**: Converts `outputs/weekly_slack_brief.md` into clean Slack Block Kit sections (header, dividers, compact 1-line bullets, direct links to the GitHub CSVs, and `unfurl_links: false`).
+
+---
+
+## ⚠️ Known Data Caveats
+
+- **90-Day DoD Reporting Lag vs. Real-Time GSA Feeds**: Direct military branch commands (Army, Navy, Air Force) carry up to a 90-day statutory reporting delay on USAspending.gov, whereas GSA-awarded (`47QF`) DoD-funded contracts appear via near-real-time commercial FPDS feeds. `fetch_sam_opportunities.py` bridges this gap for active pre-award solicitations.
+- **Active vs. Closeout Filtering & IDV Separation**: Historical contracts (`end_date < today`) reappearing due to administrative closeouts or de-obligations are tagged `Expired/Closeout Mod` with blank monthly burn (`est_monthly_burn_usd`) so they never inflate active run-rate estimates. IDIQ master ordering ceilings are separated under `award_category: "IDV"` with blank monthly burn.
+- **SAM.gov Quota & Automated Feed Coverage**: Basic SAM.gov public API keys are capped at 10 requests/day (`fetch_sam_opportunities.py` uses 1 request per run with `limit=100`). UH News and DVIDS RSS run unauthenticated, while `htdc.org` and `defense.gov` return `403` to automated scripts and are covered via interactive Antigravity agent searches when needed.
 
 ---
 
@@ -128,7 +119,7 @@ python3 scripts/post_to_slack.py
 
 ## 🚀 Quickstart
 
-### Setup
+### Local Setup
 ```bash
 git clone https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel.git
 cd uhero-dod-intel
@@ -139,7 +130,7 @@ cp .env.example .env
 # Add your SLACK_WEBHOOK_URL and SAM_API_KEY to .env
 ```
 
-### Run & Post
+### Run & Post Locally
 ```bash
 python3 scripts/fetch_usaspending.py
 python3 scripts/fetch_sam_opportunities.py
@@ -147,6 +138,12 @@ python3 scripts/fetch_adv_mfg_feeds.py
 python3 scripts/generate_delta_brief.py --mode delta
 python3 scripts/post_to_slack.py --dry-run   # Preview Slack Block Kit JSON
 python3 scripts/post_to_slack.py             # Post live to Slack
+```
+
+### Cloud Secrets (GitHub Actions)
+```bash
+gh secret set SLACK_WEBHOOK_URL
+gh secret set SAM_API_KEY
 ```
 
 ---
