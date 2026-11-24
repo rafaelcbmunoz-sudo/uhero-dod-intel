@@ -1,0 +1,43 @@
+name: uhero-dod-intel
+on:
+  schedule:
+    # Monday 8:00 AM HST = Monday 18:00 UTC
+    - cron: '0 18 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  weekly-dod-brief:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests feedparser pandas
+
+      - name: Fetch DoD data
+        run: python scripts/fetch_dod_data.py
+
+      - name: Load and render outputs
+        run: python scripts/load_and_render.py
+
+      - name: Commit outputs
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add data/ outputs/
+          git diff --staged --quiet || git commit -m "chore: weekly DoD brief $(date -u +%Y-%m-%d)"
+          git push
+        # NOTE: Add org secrets before enabling this step in production:
+        # - UHERO_GH_TOKEN (if using PAT instead of default GITHUB_TOKEN)
+        # - Any future API keys if data sources require auth

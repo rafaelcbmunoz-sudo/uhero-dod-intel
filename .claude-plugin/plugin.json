@@ -1,0 +1,18 @@
+{
+  "name": "uhero-dod-intel",
+  "author": "Rafael Munoz",
+  "version": "0.1.0",
+  "description": "UHERO DoD Intelligence plugin: tracks Hawaii Department of Defense procurement awards, MILCON cash flows, Hawaii Funding Project baselines (hi_trans_mv matching usa_spending.hi), and DoD Advanced Manufacturing partnerships (The Forge, PHNSY iLab/STARR, HonCC IBAS/Kuʻi Hao, Pacific Greenfield, HTDC, UH Engineering). Zero API keys required. All data sourced from public federal datasets.",
+  "skills_dir": "../.agents/skills",
+  "data_sources": [
+    "https://api.usaspending.gov",
+    "https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx",
+    "https://news.google.com/rss/search"
+  ],
+  "tables": [
+    "hi_trans_mv",
+    "forward_procurement",
+    "adv_mfg_partnerships"
+  ],
+  "mcp_endpoint": "https://udaman.uhero.hawaii.edu/api/mcp"
+}
