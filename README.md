@@ -14,7 +14,7 @@ Department of Defense (DoD) spending is one of the three primary pillars of the 
 `uhero-dod-intel` solves this by automating a clean, weekly, economist-grade intelligence pipeline that tracks:
 - **Major DoD Contracts & IDVs (≥ $10M)** in Hawaiʻi.
 - **Advanced Manufacturing & Robotics Partnerships** across the local defense-tech ecosystem.
-- **Macroeconomic impacts** with direct questions tailored for UHERO's Forecast and Housing teams.
+- **Macroeconomic impacts** with pure, concise data-first economist metrics (obligated totals, monthly burn rates, timelines) with zero unsolicited questions or hype.
 
 ---
 

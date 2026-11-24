@@ -5,10 +5,11 @@ Fetch Hawaiʻi DoD contract awards (≥ $10 M) from USAspending.gov.
 Uses the public USAspending.gov REST endpoint with zero API keys required.
 Features:
 - Separate queries for firm Contracts vs. IDVs
-- Explicit award_category tagging
-- Deterministic est_monthly_burn_usd for firm contracts
+- Explicit award_category tagging (Contract vs. IDV)
+- Status tracking: Active (end_date >= today) vs. Expired/Closeout Mod
+- Deterministic est_monthly_burn_usd computed ONLY for Active Contract rows
 - Change-detection append and deduplication by award_id (preserves first_observed)
-- 4-line terminal verification summary
+- Terminal verification summary with active burn total
 
 Output: data/hawaii_dod_awards.csv
 """
@@ -38,6 +39,7 @@ FIELDS = [
 
 CSV_COLUMNS = [
     "award_id",
+    "status",
     "award_category",
     "award_type",
     "recipient_name",
@@ -71,9 +73,19 @@ def months_between(start_str: str, end_str: str) -> int:
         return 1
 
 
-def compute_monthly_burn(category: str, amount_val: any, start_str: str, end_str: str) -> any:
-    """Compute monthly burn for Contract rows only; blank for IDVs."""
-    if category != "Contract":
+def get_status(end_date_str: str, today_str: str) -> str:
+    """Return Active if performance period end_date >= today, else Expired/Closeout Mod."""
+    try:
+        if str(end_date_str)[:10] >= today_str:
+            return "Active"
+        return "Expired/Closeout Mod"
+    except Exception:
+        return "Active"
+
+
+def compute_monthly_burn(category: str, status: str, amount_val: any, start_str: str, end_str: str) -> any:
+    """Compute monthly burn ONLY for Active Contract rows; blank for IDVs and Expired."""
+    if category != "Contract" or status != "Active":
         return ""
     try:
         amt = float(amount_val or 0)
@@ -123,10 +135,12 @@ def _fetch_group(codes: list[str], category_label: str) -> list[dict]:
             award_amount = r.get("Award Amount", "")
             start_date = r.get("Start Date", "")
             end_date = r.get("End Date", "")
-            burn = compute_monthly_burn(category_label, award_amount, start_date, end_date)
+            status = get_status(end_date, today_str)
+            burn = compute_monthly_burn(category_label, status, award_amount, start_date, end_date)
 
             rows.append({
                 "award_id": r.get("Award ID", ""),
+                "status": status,
                 "award_category": category_label,
                 "award_type": r.get("Award Type", category_label),
                 "recipient_name": r.get("Recipient Name", ""),
@@ -179,24 +193,22 @@ def main():
     merged_records: dict[str, dict] = {}
     # Keep historical records that might not be in the current 90-day window
     for aid, old_row in existing_records.items():
-        # Ensure schema integrity for older CSV formats
         cat = old_row.get("award_category") or old_row.get("award_type") or "Contract"
         old_row["award_category"] = "IDV" if "IDV" in cat else "Contract"
+        status = get_status(old_row.get("end_date", ""), today_str)
+        old_row["status"] = status
         if not old_row.get("first_observed"):
             old_row["first_observed"] = old_row.get("start_date") or today_str
-        if not old_row.get("last_observed"):
-            old_row["last_observed"] = today_str
-        if old_row.get("award_category") == "Contract" and not old_row.get("est_monthly_burn_usd"):
-            old_row["est_monthly_burn_usd"] = compute_monthly_burn(
-                "Contract", old_row.get("award_amount"), old_row.get("start_date"), old_row.get("end_date")
-            )
+        old_row["last_observed"] = today_str
+        old_row["est_monthly_burn_usd"] = compute_monthly_burn(
+            old_row["award_category"], status, old_row.get("award_amount"), old_row.get("start_date"), old_row.get("end_date")
+        )
         merged_records[aid] = old_row
 
     # Update with freshly fetched awards
     for award in fetched_awards:
         aid = award["award_id"]
         if aid in merged_records:
-            # Preserve original first_observed, update last_observed and mutable fields
             orig_first_observed = merged_records[aid].get("first_observed") or today_str
             award["first_observed"] = orig_first_observed
             award["last_observed"] = today_str
@@ -222,17 +234,19 @@ def main():
         writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
         writer.writeheader()
         for r in final_rows:
-            # Clean up row dictionary to match CSV_COLUMNS
             clean_row = {col: r.get(col, "") for col in CSV_COLUMNS}
             writer.writerow(clean_row)
 
-    # 5. Terminal verification summary (4 lines)
-    total_contracts = sum(1 for r in final_rows if r.get("award_category") == "Contract")
+    # 5. Terminal verification summary
+    active_contracts = sum(1 for r in final_rows if r.get("award_category") == "Contract" and r.get("status") == "Active")
+    expired_contracts = sum(1 for r in final_rows if r.get("award_category") == "Contract" and r.get("status") != "Active")
     total_idvs = sum(1 for r in final_rows if r.get("award_category") == "IDV")
+    active_burn_total = sum(float(r["est_monthly_burn_usd"]) for r in final_rows if r.get("est_monthly_burn_usd"))
     duplicate_count = len(final_rows) - len(set(r.get("award_id") for r in final_rows))
 
-    print(f"Total Contract rows: {total_contracts}")
+    print(f"Total Contract rows: {len(final_rows)} ({active_contracts} Active, {expired_contracts} Expired/Closeout Mod)")
     print(f"Total IDV rows: {total_idvs}")
+    print(f"Active Contract aggregate monthly burn: ${active_burn_total:,.2f} (${active_burn_total/1e6:.2f}M/mo)")
     print(f"Change detection: {newly_added} new rows added, {updated_existing} existing rows updated")
     print(f"Integrity check: Confirmed {duplicate_count} duplicate award_ids ({len(final_rows)} unique awards)")
 
