@@ -2,20 +2,18 @@
 """
 Generate a cumulative, dollar-focused weekly Slack brief for UHERO economists.
 
-Issue #1 (Baseline): Full active prime portfolio (≥$10M listed + $1M–$10M rollup),
-top local HI DoD sub-awards (≥$500K local retention), and high-signal SAM.gov bids.
+Issue #1 (Baseline): Full active prime portfolio (≥$10M listed + $1M–$10M rollup)
+with 2-word sector tags, top local HI DoD sub-awards (≥$500K), and signal-ranked
+SAM.gov bids.
 
 Issue #2+ (Stacked Updates): Compares current CSV snapshots against
-data/brief_state.json from the previous Issue, flagging only:
-- 🆕 NEW prime awards (≥$1M), local sub-awards (≥$500K), and SAM.gov bids
-- 📈 MODIFIED prime awards (changed obligated amount or end date)
-- ⏹️ EXPIRED contracts that rolled off active monthly burn
-- Week-over-week portfolio & burn-rate deltas
+data/brief_state.json from the previous Issue, flagging only changes.
 """
 
 import argparse
 import csv
 import json
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -26,8 +24,20 @@ SAM_CSV_URL = f"{REPO_BLOB_BASE}/hawaii_sam_opps.csv"
 
 HIGH_SIGNAL_KEYWORDS = (
     "macc", "milcon", "dry dock", "drydock", "waterfront", "munitions",
-    "water", "construction", "dredg", "ota", "other transaction",
-    "shipyard", "wharf", "pier", "egress", "flow meter",
+    "water", "construction", "construct", "dredg", "ota", "other transaction",
+    "shipyard", "wharf", "pier", "egress", "design-build", "taxiway",
+)
+ROUTINE_QUOTE_KEYWORDS = (
+    "flow meter", "rfid", "thermal", "fast clad", "insulation",
+    "insert nph", "dining", "software support",
+)
+WORKFORCE_TECH_KEYWORDS = (
+    "workforce", "chamber of commerce", "honcc", "uh", "labor support",
+)
+ADV_MFG_TECH_KEYWORDS = (
+    "additive manufacturing", "3d print", "robotics", "autonomous",
+    "ota", "other transaction", "htdc", "forge", "ilab", "starr",
+    "sbir", "experimentation", "iteams",
 )
 
 
@@ -47,17 +57,23 @@ def _load_state(path: Path) -> dict | None:
         return None
 
 
-def _fmt_millions(val: float | str) -> str:
+def _fmt_usd(val: float | str) -> str:
+    """Format >= $1B as $X.XXB and < $1B as $X.XM."""
     try:
         v = float(val)
+        if abs(v) >= 1_000_000_000:
+            return f"${v / 1e9:.2f}B"
         return f"${v / 1e6:.1f}M"
     except (ValueError, TypeError):
         return ""
 
 
-def _fmt_signed_millions(delta: float) -> str:
+def _fmt_signed_usd(delta: float) -> str:
     sign = "+" if delta >= 0 else "-"
-    return f"{sign}${abs(delta) / 1e6:.1f}M"
+    v = abs(delta)
+    if v >= 1_000_000_000:
+        return f"{sign}${v / 1e9:.2f}B"
+    return f"{sign}${v / 1e6:.1f}M"
 
 
 def _fmt_burn(val: float | str) -> str:
@@ -79,9 +95,18 @@ def _short_ym(date_str: str) -> str:
     return date_str
 
 
+def _truncate_clean(text: str, max_len: int = 85) -> str:
+    """Truncate cleanly at word boundary with ellipsis; strip trailing whitespace."""
+    clean = " ".join((text or "").split()).strip()
+    if len(clean) <= max_len:
+        return clean
+    cut = clean[:max_len].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    return f"{cut}…"
+
+
 def _clean_company(name: str) -> str:
     cleaned = (name or "").title()
-    for suffix in (", Inc.", " Inc.", ", Inc", ", Llc.", ", Llc", " L.L.C.", " Llc", ", Corp.", " Corp.", ", Ltd.", " Ltd."):
+    for suffix in (", Inc.", " Inc.", ", Inc", ", Llc.", ", Llc", " L.L.C.", " Llc", ", Corp.", " Corp.", ", Ltd.", " Ltd.", " Llp"):
         cleaned = cleaned.replace(suffix, "")
     for old, new in (
         ("Caci, - Federal", "CACI Federal"),
@@ -98,22 +123,47 @@ def _clean_company(name: str) -> str:
     return " ".join(cleaned.split()).strip(" ,")
 
 
-def _is_high_signal_sam(row: dict) -> bool:
+def _tech_flag(*texts: str) -> str:
+    """Return a clean ⚙️ tag if Adv Mfg / Workforce / Tech keywords match."""
+    blob = " ".join(texts).lower()
+    if any(re.search(rf"\b{re.escape(k)}\b", blob) for k in ADV_MFG_TECH_KEYWORDS):
+        return " ⚙️ [Adv Mfg / Tech]"
+    if any(re.search(rf"\b{re.escape(k)}\b", blob) for k in WORKFORCE_TECH_KEYWORDS):
+        return " ⚙️ [Workforce / Tech]"
+    return ""
+
+
+def _sam_signal_score(row: dict) -> tuple[int, str]:
+    """Rank MILCON / Construction / OTA / major RFPs high; push -Q- RFQs down."""
     title = (row.get("title") or "").lower()
+    sol = (row.get("solicitation_number") or "").upper()
     naics = (row.get("naics_code") or "").strip()
     ntype = (row.get("notice_type") or "").lower()
     amt = row.get("award_amount") or ""
+
+    score = 0
     if amt:
         try:
             if float(amt) >= 1_000_000:
-                return True
+                score += 100
         except ValueError:
             pass
+    if any(k in title for k in HIGH_SIGNAL_KEYWORDS):
+        score += 50
     if naics.startswith("23") or naics == "541330":
-        return True
+        score += 35
     if "award" in ntype or "presolicitation" in ntype:
-        return True
-    return any(kw in title for kw in HIGH_SIGNAL_KEYWORDS)
+        score += 20
+    if "-R-" in sol or "RA" in sol:
+        score += 15
+
+    # Penalize routine small-dollar quotes (-Q- / minor parts)
+    if "-Q-" in sol or re.search(r"27Q\d", sol):
+        score -= 60
+    if any(k in title for k in ROUTINE_QUOTE_KEYWORDS):
+        score -= 40
+
+    return (score, row.get("posted_date") or "")
 
 
 def build_state_snapshot(
@@ -179,8 +229,8 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         lines.append(f"# 🏝️ UHERO DoD Intel — Issue #{issue_num} (Baseline)")
         lines.append(
             f"**Week of {week_label}** · **{len(active_contracts)} Active Primes** "
-            f"({_fmt_millions(active_obligated)} obligated | ~{_fmt_burn(active_burn)} burn) · "
-            f"**{len(subawards)} HI Sub-Awards** ({_fmt_millions(sub_total)}) · "
+            f"({_fmt_usd(active_obligated)} obligated | ~{_fmt_burn(active_burn)} burn) · "
+            f"**{len(subawards)} HI Sub-Awards** ({_fmt_usd(sub_total)}) · "
             f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · [SAM CSV]({SAM_CSV_URL})"
         )
     else:
@@ -196,9 +246,9 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         lines.append(
             f"**Week of {week_label}** · vs. Issue #{prev_num} ({prev_date}): "
             f"**{len(active_contracts)} Active Primes{cnt_delta}** · "
-            f"**{_fmt_millions(active_obligated)}** ({_fmt_signed_millions(d_obl)}) · "
+            f"**{_fmt_usd(active_obligated)}** ({_fmt_signed_usd(d_obl)}) · "
             f"**~{_fmt_burn(active_burn)}** ({_fmt_signed_burn(d_burn)}) · "
-            f"Subs **{_fmt_millions(sub_total)}** ({_fmt_signed_millions(d_sub)})"
+            f"Subs **{_fmt_usd(sub_total)}** ({_fmt_signed_usd(d_sub)})"
         )
 
     lines.append("")
@@ -213,16 +263,18 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
 
         for r in major_active:
             rec = _clean_company(r.get("recipient_name", ""))
-            amt = _fmt_millions(r.get("award_amount", ""))
+            tag = r.get("sector_tag") or "[Base Ops]"
+            amt = _fmt_usd(r.get("award_amount", ""))
             burn = _fmt_burn(r.get("est_monthly_burn_usd", ""))
             pop = f"thru {_short_ym(r.get('end_date', ''))}" if r.get("end_date") else ""
-            lines.append(f"* **{rec}** — {amt} ({burn}) · {pop} · [USAspending]({r.get('usaspending_url')})")
+            tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""))
+            lines.append(f"* **{rec}** {tag} — {amt} ({burn}) · {pop} · [USAspending]({r.get('usaspending_url')}){tech}")
 
         if mid_active:
             mid_obl = sum(float(r.get("award_amount") or 0) for r in mid_active)
             mid_burn = sum(float(r.get("est_monthly_burn_usd") or 0) for r in mid_active)
             lines.append(
-                f"* _Plus **{len(mid_active)} active mid-tier contracts ($1M–$10M)** totaling **{_fmt_millions(mid_obl)}** "
+                f"* _Plus **{len(mid_active)} active mid-tier contracts ($1M–$10M)** totaling **{_fmt_usd(mid_obl)}** "
                 f"(**{_fmt_burn(mid_burn)}**) in_ [Primes CSV]({AWARDS_CSV_URL})"
             )
     else:
@@ -235,16 +287,18 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         for r in awards:
             aid = r.get("award_id", "")
             rec = _clean_company(r.get("recipient_name", ""))
+            tag = r.get("sector_tag") or "[Base Ops]"
             amt = float(r.get("award_amount") or 0)
             burn = _fmt_burn(r.get("est_monthly_burn_usd", ""))
             pop = f"thru {_short_ym(r.get('end_date', ''))}" if r.get("end_date") else ""
             url = r.get("usaspending_url", "")
+            tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""))
 
             if aid not in prev_awards:
                 if r.get("status") == "Active" or r.get("award_category") == "IDV":
                     burn_part = f" ({burn})" if burn else f" ({r.get('award_category', 'Award')})"
                     award_deltas.append(
-                        f"* 🆕 **{rec}** — {_fmt_millions(amt)}{burn_part} · {pop} · [USAspending]({url})"
+                        f"* 🆕 **{rec}** {tag} — {_fmt_usd(amt)}{burn_part} · {pop} · [USAspending]({url}){tech}"
                     )
             else:
                 old = prev_awards[aid]
@@ -253,12 +307,12 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
                 new_status = r.get("status", "")
                 if old_status == "Active" and new_status != "Active":
                     award_deltas.append(
-                        f"* ⏹️ **{rec}** — Expired ({pop}, removed from active burn) · [USAspending]({url})"
+                        f"* ⏹️ **{rec}** {tag} — Expired ({pop}, removed from active burn) · [USAspending]({url})"
                     )
                 elif abs(amt - old_amt) >= 1000 or r.get("end_date", "") != old.get("end_date", ""):
-                    diff_m = _fmt_signed_millions(amt - old_amt)
+                    diff_m = _fmt_signed_usd(amt - old_amt)
                     award_deltas.append(
-                        f"* 📈 **{rec}** — Modified ({diff_m} → {_fmt_millions(amt)}, {pop}) · [USAspending]({url})"
+                        f"* 📈 **{rec}** {tag} — Modified ({diff_m} → {_fmt_usd(amt)}, {pop}) · [USAspending]({url}){tech}"
                     )
 
         if award_deltas:
@@ -274,13 +328,14 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         for r in subawards[:6]:
             sub_name = _clean_company(r.get("sub_awardee_name", ""))
             prime_name = _clean_company(r.get("prime_recipient_name", ""))
-            amt = _fmt_millions(r.get("sub_award_amount", ""))
+            amt = _fmt_usd(r.get("sub_award_amount", ""))
             dt = _short_ym(r.get("sub_award_date", ""))
-            url = r.get("prime_usaspending_url") or AWARDS_CSV_URL
-            lines.append(f"* **{sub_name}** — {amt} from _{prime_name}_ ({dt}) · [Prime Award]({url})")
+            url = r.get("prime_usaspending_url") or SUBAWARDS_CSV_URL
+            tech = _tech_flag(r.get("sub_awardee_name", ""), r.get("description", ""))
+            lines.append(f"* **{sub_name}** — {amt} from _{prime_name}_ ({dt}) · [Prime Award]({url}){tech}")
         if len(subawards) > 6:
             lines.append(
-                f"* _Plus {len(subawards) - 6} more HI sub-awards ({len(subawards)} total = {_fmt_millions(sub_total)}) in_ [Subs CSV]({SUBAWARDS_CSV_URL})"
+                f"* _Plus {len(subawards) - 6} more HI sub-awards ({len(subawards)} total = {_fmt_usd(sub_total)}) in_ [Subs CSV]({SUBAWARDS_CSV_URL})"
             )
     else:
         prev_num = prev_state["issue_number"]
@@ -292,26 +347,28 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
             for r in new_subs[:6]:
                 sub_name = _clean_company(r.get("sub_awardee_name", ""))
                 prime_name = _clean_company(r.get("prime_recipient_name", ""))
-                amt = _fmt_millions(r.get("sub_award_amount", ""))
+                amt = _fmt_usd(r.get("sub_award_amount", ""))
                 dt = _short_ym(r.get("sub_award_date", ""))
                 url = r.get("prime_usaspending_url") or SUBAWARDS_CSV_URL
-                lines.append(f"* 🆕 **{sub_name}** — {amt} from _{prime_name}_ ({dt}) · [Prime Award]({url})")
+                tech = _tech_flag(r.get("sub_awardee_name", ""), r.get("description", ""))
+                lines.append(f"* 🆕 **{sub_name}** — {amt} from _{prime_name}_ ({dt}) · [Prime Award]({url}){tech}")
         else:
             lines.append(f"* No new ≥ $500K local sub-awards since Issue #{prev_num} ({prev_date}). ([Subs CSV]({SUBAWARDS_CSV_URL}))")
 
     lines.append("")
 
-    # Section 3: SAM.gov Solicitations & Awards
+    # Section 3: SAM.gov Solicitations & Awards (Signal-Ranked)
     if is_baseline:
-        lines.append("### 3. Active DoD Pipeline (SAM.gov Bids & Notices)")
-        sam_pool = [r for r in sam_opps if _is_high_signal_sam(r)] or sam_opps
-        shown = sam_pool[:6]
+        lines.append("### 3. Active DoD Pipeline (SAM.gov High-Signal Bids & Notices)")
+        sam_ranked = sorted(sam_opps, key=_sam_signal_score, reverse=True)
+        shown = sam_ranked[:6]
         for r in shown:
             sol = f" (`{r['solicitation_number']}`)" if r.get("solicitation_number") else ""
-            title = (r.get("title") or "")[:85]
+            title = _truncate_clean(r.get("title") or "", 82)
             ntype = r.get("notice_type") or "Notice"
-            amt = f" · **{_fmt_millions(r['award_amount'])}**" if r.get("award_amount") else ""
-            lines.append(f"* **{title}**{sol} — {ntype}{amt} · [SAM.gov]({r.get('sam_url')})")
+            amt = f" · **{_fmt_usd(r['award_amount'])}**" if r.get("award_amount") else ""
+            tech = _tech_flag(r.get("title", ""))
+            lines.append(f"* **{title}**{sol} — {ntype}{amt} · [SAM.gov]({r.get('sam_url')}){tech}")
         remaining = max(len(sam_opps) - len(shown), 0)
         if remaining:
             lines.append(f"* _Plus {remaining} more active HI DoD notices in_ [SAM CSV]({SAM_CSV_URL})")
@@ -321,14 +378,15 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         known_sam = set(prev_state.get("sam_ids", []))
         lines.append(f"### 3. New SAM.gov Bids & Award Notices (Since Issue #{prev_num})")
         new_sam = [r for r in sam_opps if r.get("notice_id") not in known_sam]
-        prioritized = [r for r in new_sam if _is_high_signal_sam(r)] or new_sam
-        if prioritized:
-            for r in prioritized[:6]:
+        sam_ranked = sorted(new_sam, key=_sam_signal_score, reverse=True)
+        if sam_ranked:
+            for r in sam_ranked[:6]:
                 sol = f" (`{r['solicitation_number']}`)" if r.get("solicitation_number") else ""
-                title = (r.get("title") or "")[:85]
+                title = _truncate_clean(r.get("title") or "", 82)
                 ntype = r.get("notice_type") or "Notice"
-                amt = f" · **{_fmt_millions(r['award_amount'])}**" if r.get("award_amount") else ""
-                lines.append(f"* 🆕 **{title}**{sol} — {ntype}{amt} · [SAM.gov]({r.get('sam_url')})")
+                amt = f" · **{_fmt_usd(r['award_amount'])}**" if r.get("award_amount") else ""
+                tech = _tech_flag(r.get("title", ""))
+                lines.append(f"* 🆕 **{title}**{sol} — {ntype}{amt} · [SAM.gov]({r.get('sam_url')}){tech}")
             if len(new_sam) > 6:
                 lines.append(f"* _Plus {len(new_sam) - 6} more new notices in_ [SAM CSV]({SAM_CSV_URL})")
         else:

@@ -40,6 +40,7 @@ FIELDS = [
 CSV_COLUMNS = [
     "award_id",
     "tier",
+    "sector_tag",
     "status",
     "award_category",
     "award_type",
@@ -88,6 +89,22 @@ def get_tier(amount_val: any) -> str:
         return "Major (≥$10M)" if float(amount_val or 0) >= MAJOR_THRESHOLD else "Mid ($1M–$10M)"
     except (ValueError, TypeError):
         return "Mid ($1M–$10M)"
+
+
+def classify_sector(description: str, recipient: str = "") -> str:
+    """Deterministically map a prime award to a concise 2-word sector tag."""
+    blob = f"{description} {recipient}".lower()
+    if any(k in blob for k in ("sbir", "experimentation", "iteams", "maestro", "additive", "3d", "robotics", "autonomous")):
+        return "[R&D/Tech]"
+    if any(k in blob for k in ("c4", "c5isr", "network", "agun", "cyber", "software", "cross domain", "deoc", "it system", "j6 support")):
+        return "[IT/Cyber]"
+    if any(k in blob for k in ("ship", "drydock", "dry dock", "pacflt", "score modular", "vessel", "hull", "maritime")):
+        return "[Ship Repair]"
+    if any(k in blob for k in ("modular facility", "construction", "site work", "water", "dredg", "pier", "wharf", "infrastructure", "milcon")):
+        return "[MILCON]"
+    if any(k in blob for k in ("deloitte", "professional services", "acquisition support", "genmod", "financial management", "analytic", "consulting")):
+        return "[Consulting]"
+    return "[Base Ops]"
 
 
 def compute_monthly_burn(category: str, status: str, amount_val: any, start_str: str, end_str: str) -> any:
@@ -144,21 +161,25 @@ def _fetch_group(codes: list[str], category_label: str) -> list[dict]:
             end_date = r.get("End Date", "")
             status = get_status(end_date, today_str)
             tier = get_tier(award_amount)
+            desc_clean = (r.get("Description") or "").strip()
+            rec_clean = r.get("Recipient Name", "")
+            sector = classify_sector(desc_clean, rec_clean)
             burn = compute_monthly_burn(category_label, status, award_amount, start_date, end_date)
 
             rows.append({
                 "award_id": r.get("Award ID", ""),
                 "tier": tier,
+                "sector_tag": sector,
                 "status": status,
                 "award_category": category_label,
                 "award_type": r.get("Award Type", category_label),
-                "recipient_name": r.get("Recipient Name", ""),
+                "recipient_name": rec_clean,
                 "award_amount": award_amount,
                 "est_monthly_burn_usd": burn,
                 "start_date": start_date,
                 "end_date": end_date,
                 "awarding_sub_agency": r.get("Awarding Sub Agency", ""),
-                "description": (r.get("Description") or "").strip(),
+                "description": desc_clean,
                 "usaspending_url": url,
                 "first_observed": today_str,
                 "last_observed": today_str,
@@ -204,6 +225,7 @@ def main():
         status = get_status(old_row.get("end_date", ""), today_str)
         old_row["status"] = status
         old_row["tier"] = get_tier(old_row.get("award_amount"))
+        old_row["sector_tag"] = classify_sector(old_row.get("description", ""), old_row.get("recipient_name", ""))
         if not old_row.get("first_observed"):
             old_row["first_observed"] = old_row.get("start_date") or today_str
         old_row["last_observed"] = today_str
