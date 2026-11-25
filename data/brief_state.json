@@ -1,11 +1,26 @@
 {
   "issue_number": 1,
   "last_run_date": "2026-11-24",
-  "active_contracts": 14,
-  "active_obligated_usd": 1019922082.5,
-  "active_burn_usd": 26622227.96,
+  "active_contracts": 248,
+  "active_obligated_usd": 9186440256.48,
+  "active_burn_usd": 208739300.72,
   "subawards_total_usd": 22792456.72,
   "awards": {
+    "N6274223F4007": {
+      "status": "Active",
+      "award_amount": 3071394028.15,
+      "end_date": "2027-09-30"
+    },
+    "N6247821F4079": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 380948491.0,
+      "end_date": "2026-02-27"
+    },
+    "W9128A24F0011": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 373314199.4,
+      "end_date": "2026-02-25"
+    },
     "47QFCA23F0046": {
       "status": "Active",
       "award_amount": 243482962.0,
@@ -16,60 +31,1390 @@
       "award_amount": 242256949.56,
       "end_date": "2027-04-03"
     },
+    "W9128A24C0006": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 223275753.31,
+      "end_date": "2026-02-25"
+    },
+    "W9128A24C0017": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 210389514.01,
+      "end_date": "2026-03-31"
+    },
     "47QFCA24F0039": {
       "status": "Active",
       "award_amount": 201346262.65,
       "end_date": "2027-03-05"
+    },
+    "N6247825F0061": {
+      "status": "Active",
+      "award_amount": 197969875.0,
+      "end_date": "2028-10-26"
+    },
+    "N6247823F4226": {
+      "status": "Active",
+      "award_amount": 177175389.15,
+      "end_date": "2029-06-24"
+    },
+    "SPE60323C5000": {
+      "status": "Active",
+      "award_amount": 172206114.24,
+      "end_date": "2027-10-25"
     },
     "47QFEA20F0016": {
       "status": "Expired/Closeout Mod",
       "award_amount": 157280052.09,
       "end_date": "2025-09-16"
     },
+    "N0060421FB050": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 149418366.51,
+      "end_date": "2025-12-31"
+    },
+    "47QFPA23F0014": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 141380932.04,
+      "end_date": "2026-03-31"
+    },
+    "N6247825F0093": {
+      "status": "Active",
+      "award_amount": 134496543.45,
+      "end_date": "2030-08-03"
+    },
+    "W9127S24F0100": {
+      "status": "Active",
+      "award_amount": 131553741.7,
+      "end_date": "2028-11-20"
+    },
+    "N6274268C0001": {
+      "status": "Active",
+      "award_amount": 128090037.42,
+      "end_date": "2041-12-31"
+    },
     "47QFCA19F0011": {
       "status": "Expired/Closeout Mod",
       "award_amount": 126949546.09,
       "end_date": "2024-03-21"
+    },
+    "N6274221F0302": {
+      "status": "Active",
+      "award_amount": 120179177.0,
+      "end_date": "2027-07-01"
     },
     "47QFCA25F0010": {
       "status": "Active",
       "award_amount": 120067538.0,
       "end_date": "2027-07-31"
     },
+    "HC101917F0025": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 117773946.11,
+      "end_date": "2026-04-10"
+    },
+    "FA807522F0062": {
+      "status": "Active",
+      "award_amount": 117698834.51,
+      "end_date": "2027-08-25"
+    },
+    "N6247826F0094": {
+      "status": "Active",
+      "award_amount": 115925261.0,
+      "end_date": "2028-06-17"
+    },
+    "W9128A26CA002": {
+      "status": "Active",
+      "award_amount": 97283947.0,
+      "end_date": "2029-08-03"
+    },
+    "N3220523C4035": {
+      "status": "Active",
+      "award_amount": 96098818.23,
+      "end_date": "2028-07-21"
+    },
+    "W9128A25C0002": {
+      "status": "Active",
+      "award_amount": 95548132.0,
+      "end_date": "2027-03-17"
+    },
     "47QFCA21C0021": {
       "status": "Active",
       "award_amount": 89238633.0,
       "end_date": "2027-02-05"
+    },
+    "N6247826F0064": {
+      "status": "Active",
+      "award_amount": 86105241.76,
+      "end_date": "2028-08-29"
+    },
+    "N6247825F0135": {
+      "status": "Active",
+      "award_amount": 82752000.0,
+      "end_date": "2029-01-13"
+    },
+    "W9128A21C0007": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 82282984.0,
+      "end_date": "2025-01-31"
+    },
+    "HQ003422C0053": {
+      "status": "Active",
+      "award_amount": 81951242.31,
+      "end_date": "2027-05-20"
+    },
+    "HQ014717C0040": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 80915456.19,
+      "end_date": "2024-12-14"
+    },
+    "SP060021C8344": {
+      "status": "Active",
+      "award_amount": 79915540.96,
+      "end_date": "2054-02-28"
+    },
+    "W9128A24C0018": {
+      "status": "Active",
+      "award_amount": 79234391.0,
+      "end_date": "2028-06-08"
+    },
+    "N3220523C4036": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 76588334.51,
+      "end_date": "2026-08-01"
+    },
+    "N6274223F4034": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 76312217.43,
+      "end_date": "2026-07-31"
+    },
+    "N6247826F0043": {
+      "status": "Active",
+      "award_amount": 74919040.0,
+      "end_date": "2028-05-12"
+    },
+    "SP060021C8342": {
+      "status": "Active",
+      "award_amount": 74709590.17,
+      "end_date": "2058-09-29"
+    },
+    "N6274219C1319": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 74546726.42,
+      "end_date": "2025-03-15"
+    },
+    "N3225324F0028": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 74429299.66,
+      "end_date": "2025-07-17"
+    },
+    "N6274214C1327": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 69769142.0,
+      "end_date": "2021-06-18"
+    },
+    "HR001121C0206": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 69598550.0,
+      "end_date": "2026-05-31"
+    },
+    "W9128A24C0003": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 68861564.06,
+      "end_date": "2026-08-24"
+    },
+    "W9128A24C0013": {
+      "status": "Active",
+      "award_amount": 68855135.0,
+      "end_date": "2027-09-25"
+    },
+    "N6247824F4206": {
+      "status": "Active",
+      "award_amount": 68355071.0,
+      "end_date": "2027-12-18"
+    },
+    "N6274219C1317": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 68346736.32,
+      "end_date": "2025-10-04"
+    },
+    "N6274225F0107": {
+      "status": "Active",
+      "award_amount": 68299709.5,
+      "end_date": "2028-11-25"
+    },
+    "W900KK24F0150": {
+      "status": "Active",
+      "award_amount": 68196402.23,
+      "end_date": "2027-08-31"
+    },
+    "N6247826F0050": {
+      "status": "Active",
+      "award_amount": 65244000.0,
+      "end_date": "2028-02-12"
+    },
+    "FA254124FB008": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 63189805.12,
+      "end_date": "2026-03-16"
+    },
+    "N6247821F4087": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 61710152.14,
+      "end_date": "2024-02-15"
+    },
+    "N6247825F0008": {
+      "status": "Active",
+      "award_amount": 59884367.5,
+      "end_date": "2028-07-08"
+    },
+    "N0060421FB002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 59524928.12,
+      "end_date": "2025-12-31"
+    },
+    "W9128A22C0016": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 58445114.0,
+      "end_date": "2025-11-20"
+    },
+    "N3220519C3514": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 58147799.29,
+      "end_date": "2024-09-30"
+    },
+    "47QFPA19F0043": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 57932016.03,
+      "end_date": "2024-12-12"
+    },
+    "N0025322F3003": {
+      "status": "Active",
+      "award_amount": 57570576.1,
+      "end_date": "2027-06-28"
+    },
+    "W9128A23C0003": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 57436793.0,
+      "end_date": "2026-05-02"
+    },
+    "N6274219F4006": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 56818956.03,
+      "end_date": "2026-01-31"
+    },
+    "FA882023C0002": {
+      "status": "Active",
+      "award_amount": 56551271.32,
+      "end_date": "2028-03-31"
+    },
+    "HC101922C0007": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 54886626.91,
+      "end_date": "2026-08-28"
+    },
+    "W9128A24C0009": {
+      "status": "Active",
+      "award_amount": 53794371.0,
+      "end_date": "2027-10-12"
+    },
+    "FA873016C0007": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 53534289.59,
+      "end_date": "2020-05-31"
+    },
+    "N0002421C2310": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 52921334.76,
+      "end_date": "2024-05-31"
+    },
+    "FA714625C0037": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 52843655.63,
+      "end_date": "2026-02-28"
+    },
+    "FA807522F0007": {
+      "status": "Active",
+      "award_amount": 52357446.76,
+      "end_date": "2026-12-16"
+    },
+    "HQ003423C0055": {
+      "status": "Active",
+      "award_amount": 50291912.63,
+      "end_date": "2027-02-28"
+    },
+    "N0060424C0006": {
+      "status": "Active",
+      "award_amount": 49683390.8,
+      "end_date": "2027-04-30"
+    },
+    "FA489021F0009": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 47824267.0,
+      "end_date": "2026-03-31"
     },
     "47QFCA24F0005": {
       "status": "Active",
       "award_amount": 46824723.0,
       "end_date": "2027-01-11"
     },
+    "W9128A23C0001": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 46774205.0,
+      "end_date": "2026-05-29"
+    },
+    "FA807517F1512": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 45779648.25,
+      "end_date": "2018-09-26"
+    },
+    "HC101318C8002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 45771497.76,
+      "end_date": "2023-09-30"
+    },
+    "N6274224F0139": {
+      "status": "Active",
+      "award_amount": 45643201.0,
+      "end_date": "2028-07-31"
+    },
+    "FA521523F0018": {
+      "status": "Active",
+      "award_amount": 45082375.69,
+      "end_date": "2026-12-16"
+    },
+    "N6247822F4397": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 43794886.0,
+      "end_date": "2025-12-29"
+    },
+    "W9128A26FA037": {
+      "status": "Active",
+      "award_amount": 43200000.0,
+      "end_date": "2028-11-06"
+    },
+    "N6247821C2401": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 42817842.3,
+      "end_date": "2026-11-23"
+    },
+    "FA254124CB001": {
+      "status": "Active",
+      "award_amount": 42800410.22,
+      "end_date": "2027-03-31"
+    },
+    "FA521523F0011": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 42578764.58,
+      "end_date": "2026-04-30"
+    },
+    "N6274219F0129": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 42573507.99,
+      "end_date": "2026-07-31"
+    },
+    "FA945120F0004": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 42188374.6,
+      "end_date": "2025-12-30"
+    },
+    "N0002423F6102": {
+      "status": "Active",
+      "award_amount": 42109484.0,
+      "end_date": "2027-09-30"
+    },
+    "N6247826F0001": {
+      "status": "Active",
+      "award_amount": 41600000.0,
+      "end_date": "2029-04-25"
+    },
+    "N3220525C4012": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 41135924.35,
+      "end_date": "2026-01-30"
+    },
+    "N0002422C4204": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 40615895.83,
+      "end_date": "2026-08-04"
+    },
+    "FA807522F0035": {
+      "status": "Active",
+      "award_amount": 39946027.51,
+      "end_date": "2027-06-13"
+    },
+    "FA521523C0003": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 39824434.51,
+      "end_date": "2026-08-31"
+    },
+    "N6247821F4218": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 39153546.85,
+      "end_date": "2025-06-16"
+    },
+    "N6274222F0122": {
+      "status": "Active",
+      "award_amount": 38790594.0,
+      "end_date": "2027-06-30"
+    },
+    "W519TC24F0039": {
+      "status": "Active",
+      "award_amount": 38712327.22,
+      "end_date": "2026-12-05"
+    },
     "47QFPA19F0060": {
       "status": "Expired/Closeout Mod",
       "award_amount": 38564013.66,
       "end_date": "2022-03-31"
+    },
+    "N6247822F4124": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 36371094.0,
+      "end_date": "2026-04-04"
+    },
+    "FA254123CB002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 35944808.95,
+      "end_date": "2026-09-30"
+    },
+    "N0060426FB309": {
+      "status": "Active",
+      "award_amount": 35081138.5,
+      "end_date": "2026-12-31"
+    },
+    "FA255324CB001": {
+      "status": "Active",
+      "award_amount": 35038103.0,
+      "end_date": "2027-04-09"
+    },
+    "47QFLA21F0047": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 34706190.21,
+      "end_date": "2026-01-29"
+    },
+    "W9127823F0242": {
+      "status": "Active",
+      "award_amount": 34107735.26,
+      "end_date": "2027-02-17"
+    },
+    "W81K0424F0181": {
+      "status": "Active",
+      "award_amount": 34029721.95,
+      "end_date": "2026-11-30"
+    },
+    "N0001422C1033": {
+      "status": "Active",
+      "award_amount": 33489605.73,
+      "end_date": "2027-11-30"
+    },
+    "FA521522C0014": {
+      "status": "Active",
+      "award_amount": 32839414.03,
+      "end_date": "2027-09-27"
+    },
+    "N6247826F0007": {
+      "status": "Active",
+      "award_amount": 31995881.25,
+      "end_date": "2028-08-14"
+    },
+    "SP060019C8322": {
+      "status": "Active",
+      "award_amount": 31985346.85,
+      "end_date": "2072-02-29"
+    },
+    "HQ086225C0001": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 31218760.79,
+      "end_date": "2026-10-24"
+    },
+    "FA521520F0025": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 31118752.46,
+      "end_date": "2024-02-29"
+    },
+    "N6274223F0336": {
+      "status": "Active",
+      "award_amount": 31015251.0,
+      "end_date": "2027-09-18"
+    },
+    "N6247823F4194": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 29916443.0,
+      "end_date": "2026-08-02"
+    },
+    "N3220522C4032": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 29895278.83,
+      "end_date": "2026-10-30"
+    },
+    "N3225325F1013": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 29760335.11,
+      "end_date": "2026-09-25"
+    },
+    "W912DY22F0357": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 29617544.0,
+      "end_date": "2026-09-18"
+    },
+    "W9128A24C0001": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 29474664.69,
+      "end_date": "2026-01-15"
+    },
+    "FA807520F0075": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 29450596.47,
+      "end_date": "2025-09-29"
+    },
+    "N3225325F0020": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 29260620.39,
+      "end_date": "2026-01-28"
+    },
+    "W9128A25CA003": {
+      "status": "Active",
+      "award_amount": 29200000.0,
+      "end_date": "2028-02-09"
+    },
+    "FA881920C1008": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 28996402.82,
+      "end_date": "2026-06-20"
+    },
+    "W912J624C0001": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 28894275.72,
+      "end_date": "2026-10-26"
+    },
+    "HT940824F0033": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 28710222.65,
+      "end_date": "2026-09-30"
+    },
+    "W9128A23C0011": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 28664690.0,
+      "end_date": "2026-09-20"
+    },
+    "SP060021C8345": {
+      "status": "Active",
+      "award_amount": 28593773.09,
+      "end_date": "2029-02-28"
+    },
+    "N6274225F4007": {
+      "status": "Active",
+      "award_amount": 27879663.7,
+      "end_date": "2027-05-13"
+    },
+    "N6247822F4420": {
+      "status": "Active",
+      "award_amount": 27465700.0,
+      "end_date": "2027-09-29"
+    },
+    "N0060423C0001": {
+      "status": "Active",
+      "award_amount": 26204628.0,
+      "end_date": "2026-12-30"
+    },
+    "W9128A23C0012": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 26023806.0,
+      "end_date": "2026-10-13"
+    },
+    "0008": {
+      "status": "Active",
+      "award_amount": 25797024.43,
+      "end_date": "2040-01-31"
+    },
+    "FA521521C0013": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 24594051.74,
+      "end_date": "2026-08-31"
+    },
+    "N6247822F4464": {
+      "status": "Active",
+      "award_amount": 23949302.0,
+      "end_date": "2029-06-30"
+    },
+    "47QFPA25F0001": {
+      "status": "Active",
+      "award_amount": 23914635.47,
+      "end_date": "2027-06-12"
+    },
+    "SPE60326C5013": {
+      "status": "Active",
+      "award_amount": 23833476.0,
+      "end_date": "2031-05-14"
+    },
+    "N6258308F0029": {
+      "status": "Active",
+      "award_amount": 23321608.99,
+      "end_date": "2030-07-31"
+    },
+    "N6247825F4002": {
+      "status": "Active",
+      "award_amount": 22984691.19,
+      "end_date": "2029-01-29"
+    },
+    "FA521516F0003": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 22931072.91,
+      "end_date": "2026-02-28"
+    },
+    "W912J620C0001": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 22597771.96,
+      "end_date": "2026-04-30"
+    },
+    "N6274224F0180": {
+      "status": "Active",
+      "award_amount": 22572692.75,
+      "end_date": "2027-12-31"
+    },
+    "N6247826F0127": {
+      "status": "Active",
+      "award_amount": 22451650.0,
+      "end_date": "2027-07-21"
+    },
+    "HR001122C0134": {
+      "status": "Active",
+      "award_amount": 22335922.0,
+      "end_date": "2026-11-30"
     },
     "140D0426C0004": {
       "status": "Active",
       "award_amount": 22212836.31,
       "end_date": "2027-11-22"
     },
+    "N3225322F3000": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 22181438.66,
+      "end_date": "2026-09-28"
+    },
+    "HC101924F0008": {
+      "status": "Active",
+      "award_amount": 21989873.81,
+      "end_date": "2027-01-31"
+    },
+    "W91RUS24C0014": {
+      "status": "Active",
+      "award_amount": 21760800.48,
+      "end_date": "2027-02-25"
+    },
     "47QFPA21F0045": {
       "status": "Expired/Closeout Mod",
       "award_amount": 21559552.26,
       "end_date": "2026-06-30"
+    },
+    "N6247823F4222": {
+      "status": "Active",
+      "award_amount": 21139960.0,
+      "end_date": "2028-10-17"
+    },
+    "FA800324F0002": {
+      "status": "Active",
+      "award_amount": 21024123.26,
+      "end_date": "2027-01-14"
+    },
+    "W9128A22C0005": {
+      "status": "Active",
+      "award_amount": 20720517.0,
+      "end_date": "2027-06-30"
+    },
+    "W9128A22C0020": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 20199124.0,
+      "end_date": "2024-12-09"
     },
     "47QFPA26F0006": {
       "status": "Active",
       "award_amount": 20137228.21,
       "end_date": "2027-03-31"
     },
+    "N6274225F4008": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 20103043.0,
+      "end_date": "2026-09-09"
+    },
+    "N6247824F4007": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 19580676.0,
+      "end_date": "2025-05-20"
+    },
+    "47QFPA22F0019": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 19392256.3,
+      "end_date": "2023-03-31"
+    },
+    "N0060421FB046": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 19315294.17,
+      "end_date": "2025-12-31"
+    },
+    "FA521519FA041": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 19259185.89,
+      "end_date": "2024-10-14"
+    },
+    "N6247822F4009": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 19036642.35,
+      "end_date": "2025-04-18"
+    },
+    "FA521520F0038": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 18966006.98,
+      "end_date": "2025-08-31"
+    },
+    "N6247824F4074": {
+      "status": "Active",
+      "award_amount": 18939003.0,
+      "end_date": "2026-12-31"
+    },
+    "N0060421FB047": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 18796705.32,
+      "end_date": "2025-12-31"
+    },
+    "N6274220C1304": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 18641360.0,
+      "end_date": "2026-02-26"
+    },
+    "N6247819F4032": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 18553037.71,
+      "end_date": "2026-09-15"
+    },
+    "FA521521C0011": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 18348298.47,
+      "end_date": "2026-09-30"
+    },
+    "N6247822F4442": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 17808574.0,
+      "end_date": "2026-11-11"
+    },
+    "W50SLF24C0002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 17807769.0,
+      "end_date": "2026-08-12"
+    },
+    "N6274224F0224": {
+      "status": "Active",
+      "award_amount": 17702530.0,
+      "end_date": "2030-09-23"
+    },
+    "W9128A18F0015": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 17361148.03,
+      "end_date": "2026-10-04"
+    },
+    "N3225317F3000": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 17157509.68,
+      "end_date": "2022-09-28"
+    },
+    "N3225319F3000": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 17060879.88,
+      "end_date": "2021-09-29"
+    },
+    "N3225321F3000": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 16999977.33,
+      "end_date": "2026-09-29"
+    },
+    "N3225326F0030": {
+      "status": "Active",
+      "award_amount": 16871736.77,
+      "end_date": "2027-02-10"
+    },
+    "W9128A26FA001": {
+      "status": "Active",
+      "award_amount": 16839140.0,
+      "end_date": "2027-11-20"
+    },
+    "W9128A25FA027": {
+      "status": "Active",
+      "award_amount": 16588244.0,
+      "end_date": "2028-03-25"
+    },
+    "N0001424C1326": {
+      "status": "Active",
+      "award_amount": 16485101.0,
+      "end_date": "2030-07-08"
+    },
+    "N6274223F0149": {
+      "status": "Active",
+      "award_amount": 16084593.0,
+      "end_date": "2028-07-13"
+    },
+    "N6600124F0414": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 15830229.37,
+      "end_date": "2026-04-13"
+    },
+    "N3220525C4027": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 15459367.47,
+      "end_date": "2026-06-09"
+    },
+    "N6247824F4134": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 15045220.45,
+      "end_date": "2026-08-27"
+    },
+    "W9128A21F0055": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 14846719.0,
+      "end_date": "2026-08-31"
+    },
+    "N0001422C1015": {
+      "status": "Active",
+      "award_amount": 14612510.46,
+      "end_date": "2027-01-31"
+    },
+    "N6247325F0554": {
+      "status": "Active",
+      "award_amount": 14449314.0,
+      "end_date": "2027-03-02"
+    },
+    "N6247820C4002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 14412129.55,
+      "end_date": "2023-01-26"
+    },
+    "N6833522F0001": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 14389417.42,
+      "end_date": "2025-12-31"
+    },
+    "W9128A24F0014": {
+      "status": "Active",
+      "award_amount": 14354614.09,
+      "end_date": "2028-05-31"
+    },
+    "FA945125FX005": {
+      "status": "Active",
+      "award_amount": 14162892.85,
+      "end_date": "2028-07-14"
+    },
+    "W912CN21C0002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 13946600.86,
+      "end_date": "2026-08-31"
+    },
+    "W912DY22F0343": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 13919371.5,
+      "end_date": "2026-08-31"
+    },
+    "W9128A24C0011": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 13875587.0,
+      "end_date": "2026-09-08"
+    },
+    "N0016725F3007": {
+      "status": "Active",
+      "award_amount": 13772866.44,
+      "end_date": "2027-06-08"
+    },
+    "N0001925F0217": {
+      "status": "Active",
+      "award_amount": 13746890.0,
+      "end_date": "2027-06-12"
+    },
+    "FA521524F0030": {
+      "status": "Active",
+      "award_amount": 13634018.46,
+      "end_date": "2027-08-14"
+    },
+    "N6247822F4459": {
+      "status": "Active",
+      "award_amount": 13553797.64,
+      "end_date": "2027-06-11"
+    },
+    "N6274226F0110": {
+      "status": "Active",
+      "award_amount": 13360943.0,
+      "end_date": "2028-06-30"
+    },
+    "N6247825F0012": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 13279166.49,
+      "end_date": "2026-06-30"
+    },
+    "N6247824F4010": {
+      "status": "Active",
+      "award_amount": 13255490.0,
+      "end_date": "2028-02-28"
+    },
+    "FA945126FX005": {
+      "status": "Active",
+      "award_amount": 13047820.0,
+      "end_date": "2029-07-20"
+    },
+    "HT941025C0002": {
+      "status": "Active",
+      "award_amount": 12694230.46,
+      "end_date": "2027-02-28"
+    },
+    "W9128A25C0003": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 12645631.0,
+      "end_date": "2026-03-22"
+    },
+    "N6600123F0198": {
+      "status": "Active",
+      "award_amount": 12517260.61,
+      "end_date": "2027-01-11"
+    },
+    "N6247823F4145": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 12483479.71,
+      "end_date": "2024-06-30"
+    },
     "47QFLA25F0087": {
       "status": "Active",
       "award_amount": 12435200.01,
       "end_date": "2027-09-29"
+    },
+    "W912DY24F0608": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 12204032.0,
+      "end_date": "2026-09-30"
+    },
+    "W9128A24F0046": {
+      "status": "Active",
+      "award_amount": 12144369.0,
+      "end_date": "2027-04-13"
+    },
+    "N6247820F4349": {
+      "status": "Active",
+      "award_amount": 12086561.0,
+      "end_date": "2031-06-30"
+    },
+    "HT941024F0173": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 12057756.4,
+      "end_date": "2026-10-01"
+    },
+    "W9127N25FA046": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 11772735.5,
+      "end_date": "2026-08-05"
+    },
+    "M0031825C0001": {
+      "status": "Active",
+      "award_amount": 11768886.24,
+      "end_date": "2027-04-30"
+    },
+    "N0060421FB042": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 11672054.16,
+      "end_date": "2025-12-31"
+    },
+    "HDEC0821C0036": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 11611411.7,
+      "end_date": "2026-07-31"
+    },
+    "W9128A25F0014": {
+      "status": "Active",
+      "award_amount": 11545088.97,
+      "end_date": "2027-08-16"
+    },
+    "N0060421C4002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 11460779.87,
+      "end_date": "2026-10-31"
+    },
+    "W9128A23F0036": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 11334020.0,
+      "end_date": "2026-02-28"
+    },
+    "W912HQ24C0024": {
+      "status": "Active",
+      "award_amount": 11312044.96,
+      "end_date": "2026-11-30"
+    },
+    "N6833523F0002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 11196343.8,
+      "end_date": "2026-08-10"
+    },
+    "N6247821F4042": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 11091898.48,
+      "end_date": "2024-09-27"
+    },
+    "HDEC0822C0009": {
+      "status": "Active",
+      "award_amount": 11061981.75,
+      "end_date": "2026-12-31"
+    },
+    "N6247820F4029": {
+      "status": "Active",
+      "award_amount": 11046473.0,
+      "end_date": "2029-04-30"
+    },
+    "W9128A24C0022": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 10892763.0,
+      "end_date": "2026-07-02"
+    },
+    "N6247826F0029": {
+      "status": "Active",
+      "award_amount": 10800000.0,
+      "end_date": "2027-04-25"
+    },
+    "N6247819F4209": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 10633839.0,
+      "end_date": "2024-10-03"
+    },
+    "N3225325F0037": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 10628309.16,
+      "end_date": "2026-09-12"
+    },
+    "W9128A24C0021": {
+      "status": "Active",
+      "award_amount": 10564292.0,
+      "end_date": "2028-08-20"
+    },
+    "W9128A23F0023": {
+      "status": "Active",
+      "award_amount": 10556449.0,
+      "end_date": "2028-05-31"
+    },
+    "N6247820F4246": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 10488920.95,
+      "end_date": "2025-12-31"
+    },
+    "N3943025F0048": {
+      "status": "Active",
+      "award_amount": 10487712.0,
+      "end_date": "2027-12-30"
+    },
+    "FA521521C0010": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 10192311.72,
+      "end_date": "2026-09-30"
+    },
+    "W9128A25FA029": {
+      "status": "Active",
+      "award_amount": 10179100.0,
+      "end_date": "2028-09-25"
+    },
+    "HQ085124C0002": {
+      "status": "Active",
+      "award_amount": 10155337.13,
+      "end_date": "2029-05-15"
+    },
+    "N6274219F0183": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 10046253.46,
+      "end_date": "2026-03-31"
+    },
+    "N6247821F4171": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 10033522.0,
+      "end_date": "2025-01-12"
+    },
+    "N6247822F4084": {
+      "status": "Active",
+      "award_amount": 10030858.0,
+      "end_date": "2027-02-13"
+    },
+    "N3225325F0029": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 10013295.57,
+      "end_date": "2026-07-31"
+    },
+    "FA890323F0038": {
+      "status": "Active",
+      "award_amount": 9981176.95,
+      "end_date": "2027-03-23"
+    },
+    "FA521521C0003": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9905021.73,
+      "end_date": "2025-12-31"
+    },
+    "N0060421FB043": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9835335.13,
+      "end_date": "2025-12-31"
+    },
+    "N6247820F4333": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9688720.0,
+      "end_date": "2025-01-22"
+    },
+    "W912DY25C0033": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9538129.64,
+      "end_date": "2026-09-29"
+    },
+    "47QFRA20F0011": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9487869.98,
+      "end_date": "2025-07-14"
+    },
+    "N3943015F1626": {
+      "status": "Active",
+      "award_amount": 9487390.39,
+      "end_date": "2032-01-29"
+    },
+    "W912HZ25C0035": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9483868.16,
+      "end_date": "2026-09-14"
+    },
+    "N4425524F4257": {
+      "status": "Active",
+      "award_amount": 9423854.0,
+      "end_date": "2027-04-08"
+    },
+    "HQ086021C0002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9257194.13,
+      "end_date": "2024-06-30"
+    },
+    "N0060426FB300": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9243679.86,
+      "end_date": "2026-09-30"
+    },
+    "N3943018F9921": {
+      "status": "Active",
+      "award_amount": 9240165.0,
+      "end_date": "2039-11-08"
+    },
+    "N6833517C0049": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9153930.0,
+      "end_date": "2017-09-20"
+    },
+    "FA521525F0032": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9114001.93,
+      "end_date": "2026-07-31"
+    },
+    "W9128A22P0023": {
+      "status": "Active",
+      "award_amount": 9093881.97,
+      "end_date": "2027-09-30"
+    },
+    "N6247822F4095": {
+      "status": "Active",
+      "award_amount": 9081600.0,
+      "end_date": "2027-05-01"
+    },
+    "N6247823F4066": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9032590.0,
+      "end_date": "2024-12-26"
+    },
+    "0016": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 9000804.28,
+      "end_date": "2019-09-30"
+    },
+    "FA239424CB002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 8999917.0,
+      "end_date": "2026-07-30"
+    },
+    "N6833524F0012": {
+      "status": "Active",
+      "award_amount": 8928254.61,
+      "end_date": "2026-12-31"
+    },
+    "N6274222F0212": {
+      "status": "Active",
+      "award_amount": 8908477.0,
+      "end_date": "2027-09-30"
+    },
+    "HQ003425CE049": {
+      "status": "Active",
+      "award_amount": 8854209.39,
+      "end_date": "2027-06-26"
+    },
+    "N3225324C0002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 8805380.0,
+      "end_date": "2026-10-03"
+    },
+    "N6247824F4006": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 8781620.0,
+      "end_date": "2025-01-29"
+    },
+    "N0060422C0006": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 8713006.8,
+      "end_date": "2026-08-31"
+    },
+    "1R01": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 8643978.64,
+      "end_date": "2019-03-14"
+    },
+    "W9128A24F0055": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 8578000.0,
+      "end_date": "2026-11-12"
+    },
+    "N0060421FQ601": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 8460109.43,
+      "end_date": "2021-03-31"
+    },
+    "N3943026F4005": {
+      "status": "Active",
+      "award_amount": 8399306.0,
+      "end_date": "2027-01-15"
+    },
+    "N6600123F0265": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 8293482.26,
+      "end_date": "2026-03-31"
+    },
+    "N6274226C0007": {
+      "status": "Active",
+      "award_amount": 8289028.76,
+      "end_date": "2027-11-18"
+    },
+    "W9128A22F0037": {
+      "status": "Active",
+      "award_amount": 8287946.8,
+      "end_date": "2030-02-23"
+    },
+    "N3225322C0009": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 8283454.13,
+      "end_date": "2026-07-31"
+    },
+    "N6247821F4282": {
+      "status": "Active",
+      "award_amount": 8241198.0,
+      "end_date": "2031-06-30"
+    },
+    "N6247823F4084": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 8223268.0,
+      "end_date": "2025-06-29"
+    },
+    "N3225325C0003": {
+      "status": "Active",
+      "award_amount": 8127154.0,
+      "end_date": "2027-02-28"
+    },
+    "W9128A26FA006": {
+      "status": "Active",
+      "award_amount": 8071875.0,
+      "end_date": "2027-10-15"
+    },
+    "FA521520F0046": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 8048812.5,
+      "end_date": "2025-08-31"
+    },
+    "W81K0225FA003": {
+      "status": "Active",
+      "award_amount": 8042534.97,
+      "end_date": "2026-12-31"
+    },
+    "W9128A22F0015": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 7909277.0,
+      "end_date": "2026-01-02"
+    },
+    "N6274223F0101": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 7873887.41,
+      "end_date": "2026-09-30"
+    },
+    "FA251822C0011": {
+      "status": "Active",
+      "award_amount": 7718124.38,
+      "end_date": "2027-05-31"
+    },
+    "N0060421F3000": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 7694997.1,
+      "end_date": "2026-08-09"
+    },
+    "W912BV24F0316": {
+      "status": "Active",
+      "award_amount": 7679660.77,
+      "end_date": "2027-09-27"
+    },
+    "N0060420FQ501": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 7603756.7,
+      "end_date": "2020-12-31"
+    },
+    "FA945121F0003": {
+      "status": "Active",
+      "award_amount": 7504348.1,
+      "end_date": "2027-02-01"
+    },
+    "W912DY24F0029": {
+      "status": "Active",
+      "award_amount": 7425924.0,
+      "end_date": "2027-02-01"
+    },
+    "FA521520F0056": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 7387912.33,
+      "end_date": "2025-08-31"
+    },
+    "N0060424FA028": {
+      "status": "Active",
+      "award_amount": 7250183.93,
+      "end_date": "2027-04-30"
+    },
+    "N6247824F4169": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 7240969.0,
+      "end_date": "2025-08-20"
+    },
+    "N0060420P4109": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 7221032.55,
+      "end_date": "2026-04-05"
+    },
+    "N6247824F4253": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 7200000.0,
+      "end_date": "2026-09-18"
+    },
+    "W9127823F0236": {
+      "status": "Active",
+      "award_amount": 7095702.59,
+      "end_date": "2027-02-17"
+    },
+    "N6247823F4046": {
+      "status": "Active",
+      "award_amount": 6996064.0,
+      "end_date": "2031-09-30"
+    },
+    "N6247822F4375": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6936979.86,
+      "end_date": "2025-07-06"
+    },
+    "N6247826F0037": {
+      "status": "Active",
+      "award_amount": 6875750.0,
+      "end_date": "2028-10-26"
     },
     "47QFCA26F0034": {
       "status": "Active",
@@ -81,25 +1426,1085 @@
       "award_amount": 6827200.25,
       "end_date": "2027-01-29"
     },
+    "HT003824C0006": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6806054.56,
+      "end_date": "2026-08-31"
+    },
+    "N6274225F4014": {
+      "status": "Active",
+      "award_amount": 6795054.85,
+      "end_date": "2027-07-16"
+    },
+    "W9128A22P0018": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6790563.03,
+      "end_date": "2026-07-31"
+    },
+    "FA701423C0047": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6726100.0,
+      "end_date": "2026-09-26"
+    },
+    "N6247822F4173": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6722963.89,
+      "end_date": "2025-01-15"
+    },
+    "47QFPA20F0045": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6696883.39,
+      "end_date": "2025-11-28"
+    },
+    "N3220522C4176": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6611758.17,
+      "end_date": "2026-10-23"
+    },
+    "W9128A24F0034": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6531712.0,
+      "end_date": "2026-01-28"
+    },
+    "N6274223F0104": {
+      "status": "Active",
+      "award_amount": 6461267.0,
+      "end_date": "2027-07-31"
+    },
+    "N6247824F4117": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6451101.0,
+      "end_date": "2026-04-01"
+    },
+    "N6247823F4033": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6425206.0,
+      "end_date": "2024-04-09"
+    },
+    "N6247826F0004": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6399930.0,
+      "end_date": "2026-10-04"
+    },
+    "N6247822F4335": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6356892.0,
+      "end_date": "2024-01-11"
+    },
+    "W9127824F0388": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6305338.66,
+      "end_date": "2026-10-23"
+    },
+    "N0060424C0002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6274522.38,
+      "end_date": "2026-08-31"
+    },
+    "HC101924F0043": {
+      "status": "Active",
+      "award_amount": 6271179.0,
+      "end_date": "2027-04-25"
+    },
+    "W9128A26FA004": {
+      "status": "Active",
+      "award_amount": 6254724.0,
+      "end_date": "2027-10-15"
+    },
+    "N3225323C0003": {
+      "status": "Active",
+      "award_amount": 6188755.0,
+      "end_date": "2026-12-31"
+    },
+    "FA521523F0057": {
+      "status": "Active",
+      "award_amount": 6171551.58,
+      "end_date": "2027-09-15"
+    },
+    "N6600126F9037": {
+      "status": "Active",
+      "award_amount": 6167211.53,
+      "end_date": "2028-06-23"
+    },
+    "W9123824C0019": {
+      "status": "Active",
+      "award_amount": 6133973.75,
+      "end_date": "2029-07-29"
+    },
+    "N6247823F4134": {
+      "status": "Active",
+      "award_amount": 6082063.0,
+      "end_date": "2027-05-31"
+    },
+    "M0031823F0015": {
+      "status": "Active",
+      "award_amount": 6062299.12,
+      "end_date": "2027-12-31"
+    },
+    "N6274219F0143": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6039287.76,
+      "end_date": "2026-06-30"
+    },
+    "N6247820F4218": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6038573.51,
+      "end_date": "2022-12-22"
+    },
+    "N0002421F8805": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 6000000.0,
+      "end_date": "2026-08-31"
+    },
+    "N6247825F3610": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5988916.0,
+      "end_date": "2026-09-13"
+    },
+    "W9128F23F0024": {
+      "status": "Active",
+      "award_amount": 5913540.38,
+      "end_date": "2026-12-31"
+    },
+    "N6247822F4401": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5886742.0,
+      "end_date": "2024-12-13"
+    },
+    "FA945125FX004": {
+      "status": "Active",
+      "award_amount": 5873889.67,
+      "end_date": "2028-07-14"
+    },
+    "N6274222F0206": {
+      "status": "Active",
+      "award_amount": 5856106.55,
+      "end_date": "2027-01-30"
+    },
+    "W912CN24C0004": {
+      "status": "Active",
+      "award_amount": 5828233.36,
+      "end_date": "2027-01-31"
+    },
+    "W9128A24C0023": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5813845.0,
+      "end_date": "2026-11-12"
+    },
+    "W9127826FA043": {
+      "status": "Active",
+      "award_amount": 5775822.78,
+      "end_date": "2028-06-09"
+    },
+    "N6247822F4049": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5715903.08,
+      "end_date": "2023-10-29"
+    },
+    "N6247821F4261": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5681797.96,
+      "end_date": "2022-08-31"
+    },
+    "N6274224F0342": {
+      "status": "Active",
+      "award_amount": 5665433.0,
+      "end_date": "2029-12-31"
+    },
+    "N6247824F4298": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5650236.3,
+      "end_date": "2026-03-05"
+    },
+    "W912CN25FA247": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5523235.94,
+      "end_date": "2026-09-04"
+    },
+    "N6247823F4242": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5499712.0,
+      "end_date": "2026-03-31"
+    },
+    "FA521521F0047": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5458494.17,
+      "end_date": "2023-09-28"
+    },
+    "HR001120C0053": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5435366.1,
+      "end_date": "2021-09-08"
+    },
+    "FA521524F0019": {
+      "status": "Active",
+      "award_amount": 5392618.76,
+      "end_date": "2027-05-07"
+    },
+    "N6274225F0310": {
+      "status": "Active",
+      "award_amount": 5377509.0,
+      "end_date": "2026-12-01"
+    },
+    "N0060422P4124": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5372540.9,
+      "end_date": "2026-09-29"
+    },
+    "W9128A22P0016": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5308816.97,
+      "end_date": "2026-10-31"
+    },
+    "N6247823F4190": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5267747.0,
+      "end_date": "2025-08-04"
+    },
+    "N6247826F0111": {
+      "status": "Active",
+      "award_amount": 5226000.0,
+      "end_date": "2028-05-20"
+    },
+    "W9126G26PA054": {
+      "status": "Active",
+      "award_amount": 5195256.0,
+      "end_date": "2027-08-02"
+    },
+    "N6600123F0819": {
+      "status": "Active",
+      "award_amount": 5191069.6,
+      "end_date": "2027-01-16"
+    },
+    "W912DY26FA123": {
+      "status": "Active",
+      "award_amount": 5152203.9,
+      "end_date": "2027-03-08"
+    },
+    "N6274225F0192": {
+      "status": "Active",
+      "award_amount": 5127119.0,
+      "end_date": "2028-07-31"
+    },
+    "W9128A21F0038": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5121625.5,
+      "end_date": "2026-06-30"
+    },
+    "N6247826F0068": {
+      "status": "Active",
+      "award_amount": 5113418.0,
+      "end_date": "2027-12-20"
+    },
     "47QFRA25F0006": {
       "status": "Active",
       "award_amount": 5104214.08,
       "end_date": "2027-11-14"
+    },
+    "N6247820F4306": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5101754.9,
+      "end_date": "2021-08-31"
+    },
+    "HQ085123C0001": {
+      "status": "Active",
+      "award_amount": 5096589.6,
+      "end_date": "2027-04-29"
+    },
+    "HQC00823C0022": {
+      "status": "Active",
+      "award_amount": 5056030.46,
+      "end_date": "2027-05-31"
+    },
+    "47QFNA24F0148": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 5002599.77,
+      "end_date": "2026-09-10"
+    },
+    "N6247822F4349": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4975228.0,
+      "end_date": "2025-03-06"
+    },
+    "W9128A23F0037": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4962000.0,
+      "end_date": "2026-02-27"
+    },
+    "FA521525C0029": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4925458.0,
+      "end_date": "2026-10-12"
+    },
+    "N6247823F4192": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4914753.92,
+      "end_date": "2025-11-06"
+    },
+    "N3225326F0037": {
+      "status": "Active",
+      "award_amount": 4906180.7,
+      "end_date": "2026-12-31"
+    },
+    "W9127823F0089": {
+      "status": "Active",
+      "award_amount": 4883284.17,
+      "end_date": "2027-02-23"
+    },
+    "W9127826FA107": {
+      "status": "Active",
+      "award_amount": 4880104.9,
+      "end_date": "2027-10-28"
+    },
+    "HT941023F0005": {
+      "status": "Active",
+      "award_amount": 4866077.66,
+      "end_date": "2027-10-10"
+    },
+    "W912DY25FA214": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4846572.6,
+      "end_date": "2026-09-29"
+    },
+    "N6247826F0022": {
+      "status": "Active",
+      "award_amount": 4824000.0,
+      "end_date": "2027-08-16"
+    },
+    "N6247825F0105": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4810335.84,
+      "end_date": "2026-08-31"
+    },
+    "HQ003424F0149": {
+      "status": "Active",
+      "award_amount": 4769587.1,
+      "end_date": "2028-03-18"
+    },
+    "N6274218F0176": {
+      "status": "Active",
+      "award_amount": 4768935.0,
+      "end_date": "2029-04-28"
+    },
+    "N0001425C1105": {
+      "status": "Active",
+      "award_amount": 4753758.0,
+      "end_date": "2027-12-22"
     },
     "47QFPA23F0055": {
       "status": "Expired/Closeout Mod",
       "award_amount": 4749959.31,
       "end_date": "2026-03-31"
     },
+    "FA462524C0003": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4738885.21,
+      "end_date": "2026-09-30"
+    },
+    "FA890325C0027": {
+      "status": "Active",
+      "award_amount": 4718967.39,
+      "end_date": "2027-03-08"
+    },
+    "W5J9CQ25FA012": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4699225.4,
+      "end_date": "2026-09-28"
+    },
+    "N6247826F0126": {
+      "status": "Active",
+      "award_amount": 4690897.18,
+      "end_date": "2027-07-02"
+    },
+    "W912DY25C0014": {
+      "status": "Active",
+      "award_amount": 4657680.05,
+      "end_date": "2027-08-14"
+    },
+    "N6247826F0034": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4638291.0,
+      "end_date": "2026-10-04"
+    },
+    "N0060424F3000": {
+      "status": "Active",
+      "award_amount": 4624391.52,
+      "end_date": "2027-06-04"
+    },
+    "W911QX25FA029": {
+      "status": "Active",
+      "award_amount": 4620000.0,
+      "end_date": "2027-04-04"
+    },
+    "W9127823F0090": {
+      "status": "Active",
+      "award_amount": 4619226.2,
+      "end_date": "2027-02-23"
+    },
+    "N6247826F0036": {
+      "status": "Active",
+      "award_amount": 4613000.0,
+      "end_date": "2027-09-14"
+    },
+    "N0060426P4005": {
+      "status": "Active",
+      "award_amount": 4575632.36,
+      "end_date": "2027-05-23"
+    },
+    "W912DY22C0050": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4551294.48,
+      "end_date": "2026-06-18"
+    },
+    "47QFSA25F0032": {
+      "status": "Active",
+      "award_amount": 4539750.98,
+      "end_date": "2027-06-12"
+    },
+    "N6247824F4128": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4525752.6,
+      "end_date": "2025-04-15"
+    },
+    "W9127826FA068": {
+      "status": "Active",
+      "award_amount": 4504248.89,
+      "end_date": "2028-01-02"
+    },
+    "N0001425C1311": {
+      "status": "Active",
+      "award_amount": 4499980.0,
+      "end_date": "2028-06-01"
+    },
+    "FA521522F0050": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4468296.03,
+      "end_date": "2025-08-31"
+    },
+    "N6247824F4154": {
+      "status": "Active",
+      "award_amount": 4465163.0,
+      "end_date": "2030-07-31"
+    },
+    "N6247822F4062": {
+      "status": "Active",
+      "award_amount": 4458942.0,
+      "end_date": "2027-12-31"
+    },
+    "FA810824FB007": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4452941.98,
+      "end_date": "2026-08-31"
+    },
+    "N6274221F0148": {
+      "status": "Active",
+      "award_amount": 4413438.0,
+      "end_date": "2027-03-31"
+    },
+    "HT941024F0055": {
+      "status": "Active",
+      "award_amount": 4378480.0,
+      "end_date": "2027-03-31"
+    },
+    "N6247826F0027": {
+      "status": "Active",
+      "award_amount": 4315812.0,
+      "end_date": "2030-12-31"
+    },
+    "W9128A22P0021": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4255067.35,
+      "end_date": "2025-09-25"
+    },
+    "W9128A26FA015": {
+      "status": "Active",
+      "award_amount": 4215703.31,
+      "end_date": "2028-06-30"
+    },
+    "HC101922C0004": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4188047.57,
+      "end_date": "2026-09-25"
+    },
+    "N6247824F4288": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4172887.0,
+      "end_date": "2025-10-20"
+    },
+    "W912DY25F0117": {
+      "status": "Active",
+      "award_amount": 4158863.43,
+      "end_date": "2027-04-03"
+    },
+    "N6247823F4150": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4136043.0,
+      "end_date": "2024-07-27"
+    },
+    "W9128A26FA005": {
+      "status": "Active",
+      "award_amount": 4121317.0,
+      "end_date": "2026-12-31"
+    },
+    "N6247824F4110": {
+      "status": "Active",
+      "award_amount": 4119109.0,
+      "end_date": "2028-06-30"
+    },
+    "N6274224F0227": {
+      "status": "Active",
+      "award_amount": 4116778.0,
+      "end_date": "2028-01-31"
+    },
+    "FA521522C0016": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4104895.49,
+      "end_date": "2025-09-25"
+    },
+    "HT941025F0062": {
+      "status": "Active",
+      "award_amount": 4074701.44,
+      "end_date": "2027-06-17"
+    },
+    "W9128A24F0049": {
+      "status": "Active",
+      "award_amount": 4033125.0,
+      "end_date": "2026-12-31"
+    },
+    "N6247820F4327": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4022903.74,
+      "end_date": "2025-05-03"
+    },
+    "W9128A25F0035": {
+      "status": "Active",
+      "award_amount": 3991823.38,
+      "end_date": "2027-06-30"
+    },
+    "N6247826F0095": {
+      "status": "Active",
+      "award_amount": 3990000.0,
+      "end_date": "2027-11-22"
+    },
+    "FA872620F0149": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3979803.8,
+      "end_date": "2022-06-15"
+    },
+    "N6247825F0137": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3979297.46,
+      "end_date": "2026-08-31"
+    },
+    "N0060426FA022": {
+      "status": "Active",
+      "award_amount": 3930949.96,
+      "end_date": "2027-04-30"
+    },
+    "N6247821F4048": {
+      "status": "Active",
+      "award_amount": 3916958.0,
+      "end_date": "2027-06-30"
+    },
+    "W9128A22F0032": {
+      "status": "Active",
+      "award_amount": 3895822.77,
+      "end_date": "2026-12-31"
+    },
+    "N6247821F4169": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3805586.0,
+      "end_date": "2024-01-09"
+    },
+    "W912DY21F0382": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3786836.4,
+      "end_date": "2026-08-29"
+    },
+    "HT941023P0070": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3768086.66,
+      "end_date": "2026-06-29"
+    },
+    "N0060424F4039": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3739956.87,
+      "end_date": "2026-09-23"
+    },
+    "W91ZLK23P0096": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3715874.25,
+      "end_date": "2026-03-24"
+    },
+    "W9128A25FA015": {
+      "status": "Active",
+      "award_amount": 3699552.0,
+      "end_date": "2026-12-31"
+    },
+    "W9128A26FA003": {
+      "status": "Active",
+      "award_amount": 3636237.0,
+      "end_date": "2026-12-31"
+    },
+    "N6247824F4029": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3633409.0,
+      "end_date": "2026-01-11"
+    },
+    "N6247826F0066": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3630518.0,
+      "end_date": "2026-11-18"
+    },
+    "W9128A22F0038": {
+      "status": "Active",
+      "award_amount": 3629901.73,
+      "end_date": "2027-09-30"
+    },
+    "FA521525F0038": {
+      "status": "Active",
+      "award_amount": 3623103.37,
+      "end_date": "2027-01-31"
+    },
+    "N6247826F0097": {
+      "status": "Active",
+      "award_amount": 3606883.0,
+      "end_date": "2027-05-04"
+    },
+    "W81K0223F0136": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3582312.93,
+      "end_date": "2026-04-30"
+    },
+    "FA521517F8045": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3563132.8,
+      "end_date": "2023-03-29"
+    },
+    "N0002425F8802": {
+      "status": "Active",
+      "award_amount": 3562191.0,
+      "end_date": "2028-03-11"
+    },
+    "N6274218F0348": {
+      "status": "Active",
+      "award_amount": 3554405.0,
+      "end_date": "2026-11-30"
+    },
+    "HQ086023C0023": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3545288.0,
+      "end_date": "2026-03-31"
+    },
+    "N4425523F4028": {
+      "status": "Active",
+      "award_amount": 3525000.0,
+      "end_date": "2026-12-31"
+    },
+    "0003": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3521159.0,
+      "end_date": "2025-06-30"
+    },
+    "W81K0224F0117": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3500000.0,
+      "end_date": "2025-09-30"
+    },
+    "FA251725P0056": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3500000.0,
+      "end_date": "2026-08-05"
+    },
+    "N6247824F4301": {
+      "status": "Active",
+      "award_amount": 3495110.0,
+      "end_date": "2026-12-31"
+    },
+    "N6247820F4128": {
+      "status": "Active",
+      "award_amount": 3473321.0,
+      "end_date": "2028-12-31"
+    },
+    "W81K0225FA077": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3460000.0,
+      "end_date": "2026-09-30"
+    },
+    "N3225321C0009": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3404547.36,
+      "end_date": "2026-09-19"
+    },
+    "N0002421F8803": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3381261.0,
+      "end_date": "2023-12-31"
+    },
+    "W9127826FA047": {
+      "status": "Active",
+      "award_amount": 3361103.51,
+      "end_date": "2028-07-18"
+    },
+    "FA945126CX001": {
+      "status": "Active",
+      "award_amount": 3346621.0,
+      "end_date": "2031-05-01"
+    },
+    "HC101925FA036": {
+      "status": "Active",
+      "award_amount": 3328803.63,
+      "end_date": "2032-10-02"
+    },
+    "N6274225F0141": {
+      "status": "Active",
+      "award_amount": 3304992.0,
+      "end_date": "2028-06-30"
+    },
+    "W912DY22C0018": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3289044.94,
+      "end_date": "2026-07-15"
+    },
+    "W5J9CQ26FA012": {
+      "status": "Active",
+      "award_amount": 3227972.01,
+      "end_date": "2027-07-14"
+    },
+    "N6247826F0011": {
+      "status": "Active",
+      "award_amount": 3218000.0,
+      "end_date": "2027-06-04"
+    },
+    "W912DY21F0390": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3202867.05,
+      "end_date": "2026-08-31"
+    },
+    "N6247825F4019": {
+      "status": "Active",
+      "award_amount": 3133224.0,
+      "end_date": "2028-10-31"
+    },
+    "N6247822F4129": {
+      "status": "Active",
+      "award_amount": 3123875.0,
+      "end_date": "2027-06-30"
+    },
+    "N6247826F0067": {
+      "status": "Active",
+      "award_amount": 3111908.0,
+      "end_date": "2027-06-28"
+    },
+    "N3225325F0056": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3110182.26,
+      "end_date": "2025-12-30"
+    },
+    "W912CN24C0005": {
+      "status": "Active",
+      "award_amount": 3109189.42,
+      "end_date": "2027-01-31"
+    },
+    "HC101922C0015": {
+      "status": "Active",
+      "award_amount": 3107481.48,
+      "end_date": "2027-09-28"
+    },
     "47QFLA22F0258": {
       "status": "Expired/Closeout Mod",
       "award_amount": 3107042.42,
       "end_date": "2026-09-29"
     },
+    "W912DY23F0472": {
+      "status": "Active",
+      "award_amount": 3106900.08,
+      "end_date": "2028-09-26"
+    },
     "47QFLA23F0226": {
       "status": "Expired/Closeout Mod",
       "award_amount": 3095144.49,
       "end_date": "2026-09-29"
+    },
+    "N3225326F0046": {
+      "status": "Active",
+      "award_amount": 3075719.64,
+      "end_date": "2027-06-10"
+    },
+    "FA890324C0008": {
+      "status": "Active",
+      "award_amount": 3075174.78,
+      "end_date": "2027-05-04"
+    },
+    "N6247824F4111": {
+      "status": "Active",
+      "award_amount": 3044205.0,
+      "end_date": "2028-06-30"
+    },
+    "N6247824F4252": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3029613.0,
+      "end_date": "2026-01-15"
+    },
+    "W912CN24P0055": {
+      "status": "Active",
+      "award_amount": 3018336.0,
+      "end_date": "2027-03-22"
+    },
+    "N3225326F0045": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2997779.45,
+      "end_date": "2026-09-23"
+    },
+    "FA701424F0212": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2996180.52,
+      "end_date": "2026-03-31"
+    },
+    "N0060426FB307": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2992672.8,
+      "end_date": "2026-09-30"
+    },
+    "N6600126F8768": {
+      "status": "Active",
+      "award_amount": 2984998.63,
+      "end_date": "2028-07-25"
+    },
+    "47QFPA23F0054": {
+      "status": "Active",
+      "award_amount": 2984314.45,
+      "end_date": "2027-01-29"
+    },
+    "N0002426C3005": {
+      "status": "Active",
+      "award_amount": 2981809.0,
+      "end_date": "2028-01-26"
+    },
+    "N6247821F4222": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2974534.0,
+      "end_date": "2025-11-24"
+    },
+    "N0060426FB308": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2971980.9,
+      "end_date": "2026-09-30"
+    },
+    "N3220526P5131": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2970500.0,
+      "end_date": "2026-06-28"
+    },
+    "N0060421FB010": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2967950.97,
+      "end_date": "2025-12-31"
+    },
+    "FA521520C0022": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2955550.76,
+      "end_date": "2025-08-31"
+    },
+    "W911QY26CA044": {
+      "status": "Active",
+      "award_amount": 2942106.61,
+      "end_date": "2027-04-15"
+    },
+    "N0002425F8804": {
+      "status": "Active",
+      "award_amount": 2910000.0,
+      "end_date": "2027-08-05"
+    },
+    "FA254125CB045": {
+      "status": "Active",
+      "award_amount": 2904805.89,
+      "end_date": "2027-06-19"
+    },
+    "N6133125F0064": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2885600.0,
+      "end_date": "2025-05-01"
+    },
+    "N6247820F4244": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2859419.0,
+      "end_date": "2022-12-09"
+    },
+    "W9127825FA319": {
+      "status": "Active",
+      "award_amount": 2855816.0,
+      "end_date": "2027-04-20"
+    },
+    "HQ086025C0002": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2851151.0,
+      "end_date": "2026-08-31"
+    },
+    "N3225325F0027": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2834722.12,
+      "end_date": "2025-09-26"
+    },
+    "N6600125F0173": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2825987.31,
+      "end_date": "2026-04-15"
+    },
+    "W9128A26CA003": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2824879.65,
+      "end_date": "2026-09-16"
+    },
+    "W9127824F0043": {
+      "status": "Active",
+      "award_amount": 2805168.89,
+      "end_date": "2027-02-20"
+    },
+    "N6274223F0189": {
+      "status": "Active",
+      "award_amount": 2795873.82,
+      "end_date": "2027-12-31"
+    },
+    "W912CN26FA257": {
+      "status": "Active",
+      "award_amount": 2789520.0,
+      "end_date": "2027-05-25"
+    },
+    "W9127821F0371": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2771220.0,
+      "end_date": "2026-09-19"
+    },
+    "W9127825FA238": {
+      "status": "Active",
+      "award_amount": 2761372.69,
+      "end_date": "2026-12-22"
+    },
+    "W9127824F0232": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2711930.04,
+      "end_date": "2026-05-22"
+    },
+    "N6274218F0136": {
+      "status": "Active",
+      "award_amount": 2696498.0,
+      "end_date": "2027-07-31"
+    },
+    "N3225326F0013": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2671204.58,
+      "end_date": "2026-03-31"
+    },
+    "N0060423P4058": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2671103.36,
+      "end_date": "2026-09-30"
+    },
+    "W912CN26FA291": {
+      "status": "Active",
+      "award_amount": 2660001.3,
+      "end_date": "2027-07-22"
+    },
+    "N6247822F4304": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2658323.45,
+      "end_date": "2026-04-16"
+    },
+    "HC101922C0003": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2656435.28,
+      "end_date": "2026-07-31"
+    },
+    "47QFPA23F0050": {
+      "status": "Active",
+      "award_amount": 2645551.67,
+      "end_date": "2027-01-29"
+    },
+    "N6247822P2619": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2640561.91,
+      "end_date": "2026-07-29"
+    },
+    "W912J622C0003": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2631332.8,
+      "end_date": "2026-09-29"
+    },
+    "N0003923C9002": {
+      "status": "Active",
+      "award_amount": 2627034.5,
+      "end_date": "2027-06-30"
+    },
+    "W5168W25FA001": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2605267.0,
+      "end_date": "2026-01-27"
+    },
+    "N6247821F4181": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2600998.0,
+      "end_date": "2026-05-29"
+    },
+    "N6274224F4028": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2594775.04,
+      "end_date": "2025-09-25"
+    },
+    "W912DY21F0199": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2586390.26,
+      "end_date": "2026-09-30"
+    },
+    "W9128A22F0036": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2577835.37,
+      "end_date": "2026-03-30"
+    },
+    "W91RUS25FA011": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2554790.81,
+      "end_date": "2026-08-27"
+    },
+    "W912CN26FA171": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2552578.15,
+      "end_date": "2026-07-01"
+    },
+    "N6247824F4021": {
+      "status": "Active",
+      "award_amount": 2545000.0,
+      "end_date": "2027-01-11"
+    },
+    "N6247824F4274": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2527143.0,
+      "end_date": "2026-04-02"
+    },
+    "N6247824F4120": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2521723.84,
+      "end_date": "2026-03-10"
+    },
+    "N0002424CS191": {
+      "status": "Active",
+      "award_amount": 2504054.0,
+      "end_date": "2027-08-07"
+    },
+    "N6247826F0058": {
+      "status": "Active",
+      "award_amount": 2496060.39,
+      "end_date": "2027-04-07"
+    },
+    "0019": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2482590.25,
+      "end_date": "2018-12-21"
+    },
+    "N6600126F8784": {
+      "status": "Active",
+      "award_amount": 2474153.5,
+      "end_date": "2027-12-31"
     },
     "47QACA26F0450": {
       "status": "Active",

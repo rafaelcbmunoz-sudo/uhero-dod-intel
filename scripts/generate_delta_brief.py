@@ -13,14 +13,12 @@ data/brief_state.json from the previous Issue, flagging only changes.
 import argparse
 import csv
 import json
+import os
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
-REPO_BLOB_BASE = "https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data"
-AWARDS_CSV_URL = f"{REPO_BLOB_BASE}/hawaii_dod_awards.csv"
-SUBAWARDS_CSV_URL = f"{REPO_BLOB_BASE}/hawaii_dod_subawards.csv"
-SAM_CSV_URL = f"{REPO_BLOB_BASE}/hawaii_sam_opps.csv"
+DEFAULT_GITHUB_REPO_URL = "https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel"
 
 HIGH_SIGNAL_KEYWORDS = (
     "macc", "milcon", "dry dock", "drydock", "waterfront", "munitions",
@@ -31,14 +29,46 @@ ROUTINE_QUOTE_KEYWORDS = (
     "flow meter", "rfid", "thermal", "fast clad", "insulation",
     "insert nph", "dining", "software support",
 )
+ROUTINE_MILCON_KEYWORDS = (
+    "water project", "various water", "paving", "taxiway", "egress",
+    "munitions", "dining", "building", "roof", "hvac", "dredg",
+    "design-build", "mca ", "milcon",
+)
 WORKFORCE_TECH_KEYWORDS = (
-    "workforce", "chamber of commerce", "honcc", "uh", "labor support",
+    "workforce", "chamber of commerce", "honcc", "ku'i hao", "labor support",
 )
-ADV_MFG_TECH_KEYWORDS = (
-    "additive manufacturing", "3d print", "robotics", "autonomous",
-    "ota", "other transaction", "htdc", "forge", "ilab", "starr",
-    "sbir", "experimentation", "iteams",
+STRICT_ADV_MFG_KEYWORDS = (
+    "additive", "3d print", "robotic", "autonomous", "uncrewed", "unmanned",
+    "sbir", "sttr", "the forge", "ilab", "starr", "ibas", "icam",
+    "pacific greenfield", "advanced manufacturing", "prototyp", "r&d",
+    "experimentation", "iteams",
 )
+
+
+def _load_env_var(repo_root: Path, key: str, default: str = "") -> str:
+    val = os.environ.get(key, "").strip()
+    if val:
+        return val
+    env_path = repo_root / ".env"
+    if env_path.exists():
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            if k.strip() == key:
+                return v.strip().strip('"').strip("'")
+    return default
+
+
+def _get_csv_urls(repo_root: Path) -> tuple[str, str, str]:
+    repo_url = _load_env_var(repo_root, "GITHUB_REPO_URL", DEFAULT_GITHUB_REPO_URL).rstrip("/")
+    base = f"{repo_url}/blob/main/data"
+    return (
+        f"{base}/hawaii_dod_awards.csv",
+        f"{base}/hawaii_dod_subawards.csv",
+        f"{base}/hawaii_sam_opps.csv",
+    )
 
 
 def _load_csv(path: Path) -> list[dict]:
@@ -106,8 +136,12 @@ def _truncate_clean(text: str, max_len: int = 85) -> str:
 
 def _clean_company(name: str) -> str:
     cleaned = (name or "").title()
-    for suffix in (", Inc.", " Inc.", ", Inc", ", Llc.", ", Llc", " L.L.C.", " Llc", ", Corp.", " Corp.", ", Ltd.", " Ltd.", " Llp"):
-        cleaned = cleaned.replace(suffix, "")
+    cleaned = re.sub(
+        r",?\s+(?:incorporated|inc|l\.l\.c\.|llc|corporation|corp|ltd|llp)\.?$",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
     for old, new in (
         ("Caci, - Federal", "CACI Federal"),
         ("Caci - Federal", "CACI Federal"),
@@ -123,13 +157,29 @@ def _clean_company(name: str) -> str:
     return " ".join(cleaned.split()).strip(" ,")
 
 
-def _tech_flag(*texts: str) -> str:
-    """Return a clean ⚙️ tag if Adv Mfg / Workforce / Tech keywords match."""
+def _tech_flag(*texts: str, naics: str = "", include_milcon: bool = True) -> str:
+    """Tag true Adv Mfg/Tech or Workforce innovation items; label routine civil/MILCON cleanly."""
     blob = " ".join(texts).lower()
-    if any(re.search(rf"\b{re.escape(k)}\b", blob) for k in ADV_MFG_TECH_KEYWORDS):
+
+    # Check strict hardware/manufacturing/R&D terms first (prefix-aware for robotic*, prototyp*, etc.)
+    if any(re.search(rf"\b{re.escape(k)}", blob) for k in STRICT_ADV_MFG_KEYWORDS):
         return " ⚙️ [Adv Mfg / Tech]"
-    if any(re.search(rf"\b{re.escape(k)}\b", blob) for k in WORKFORCE_TECH_KEYWORDS):
+
+    # Routine civil/MILCON construction (water, paving, taxiway, building) is NEVER tagged ⚙️
+    is_routine_milcon = (
+        naics.startswith("23")
+        or any(k in blob for k in ROUTINE_MILCON_KEYWORDS)
+    )
+    if is_routine_milcon:
+        return " [MILCON]" if include_milcon else ""
+
+    # Non-MILCON OTA forecasts / acquisitions count as defense acquisition innovation
+    if re.search(r"\bother transaction\b|\bota\b", blob):
+        return " ⚙️ [Adv Mfg / Tech]"
+
+    if any(re.search(rf"\b{re.escape(k)}", blob) for k in WORKFORCE_TECH_KEYWORDS):
         return " ⚙️ [Workforce / Tech]"
+
     return ""
 
 
@@ -201,6 +251,7 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     today = datetime.now()
     today_str = today.strftime("%Y-%m-%d")
     week_label = f"{(today - timedelta(days=6)).strftime('%b %d')}–{today.strftime('%b %d, %Y')}"
+    AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL = _get_csv_urls(repo_root)
 
     awards = _load_csv(repo_root / "data" / "hawaii_dod_awards.csv")
     subawards = _load_csv(repo_root / "data" / "hawaii_dod_subawards.csv")
@@ -260,23 +311,28 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         lines.append("### 1. Active DoD Prime Contracts (≥ $1M)")
         major_active = [r for r in active_contracts if float(r.get("award_amount") or 0) >= 10_000_000]
         mid_active = [r for r in active_contracts if float(r.get("award_amount") or 0) < 10_000_000]
+        shown_major = major_active[:15]
+        rest_major = major_active[15:]
 
-        for r in major_active:
+        for r in shown_major:
             rec = _clean_company(r.get("recipient_name", ""))
             tag = r.get("sector_tag") or "[Base Ops]"
             amt = _fmt_usd(r.get("award_amount", ""))
             burn = _fmt_burn(r.get("est_monthly_burn_usd", ""))
             pop = f"thru {_short_ym(r.get('end_date', ''))}" if r.get("end_date") else ""
-            tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""))
+            tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""), include_milcon=False)
             lines.append(f"* **{rec}** {tag} — {amt} ({burn}) · {pop} · [USAspending]({r.get('usaspending_url')}){tech}")
 
-        if mid_active:
-            mid_obl = sum(float(r.get("award_amount") or 0) for r in mid_active)
-            mid_burn = sum(float(r.get("est_monthly_burn_usd") or 0) for r in mid_active)
-            lines.append(
-                f"* _Plus **{len(mid_active)} active mid-tier contracts ($1M–$10M)** totaling **{_fmt_usd(mid_obl)}** "
-                f"(**{_fmt_burn(mid_burn)}**) in_ [Primes CSV]({AWARDS_CSV_URL})"
-            )
+        if rest_major or mid_active:
+            rest_parts = []
+            if rest_major:
+                rest_obl = sum(float(r.get("award_amount") or 0) for r in rest_major)
+                rest_parts.append(f"**{len(rest_major)} more ≥$10M primes** ({_fmt_usd(rest_obl)})")
+            if mid_active:
+                mid_obl = sum(float(r.get("award_amount") or 0) for r in mid_active)
+                mid_burn = sum(float(r.get("est_monthly_burn_usd") or 0) for r in mid_active)
+                rest_parts.append(f"**{len(mid_active)} mid-tier $1M–$10M primes** ({_fmt_usd(mid_obl)}, {_fmt_burn(mid_burn)})")
+            lines.append(f"* _Plus {' and '.join(rest_parts)} in_ [Primes CSV]({AWARDS_CSV_URL})")
     else:
         prev_num = prev_state["issue_number"]
         prev_date = prev_state.get("last_run_date", "last issue")
@@ -292,7 +348,7 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
             burn = _fmt_burn(r.get("est_monthly_burn_usd", ""))
             pop = f"thru {_short_ym(r.get('end_date', ''))}" if r.get("end_date") else ""
             url = r.get("usaspending_url", "")
-            tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""))
+            tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""), include_milcon=False)
 
             if aid not in prev_awards:
                 if r.get("status") == "Active" or r.get("award_category") == "IDV":
@@ -367,7 +423,7 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
             title = _truncate_clean(r.get("title") or "", 82)
             ntype = r.get("notice_type") or "Notice"
             amt = f" · **{_fmt_usd(r['award_amount'])}**" if r.get("award_amount") else ""
-            tech = _tech_flag(r.get("title", ""))
+            tech = _tech_flag(r.get("title", ""), naics=r.get("naics_code", ""))
             lines.append(f"* **{title}**{sol} — {ntype}{amt} · [SAM.gov]({r.get('sam_url')}){tech}")
         remaining = max(len(sam_opps) - len(shown), 0)
         if remaining:
@@ -385,7 +441,7 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
                 title = _truncate_clean(r.get("title") or "", 82)
                 ntype = r.get("notice_type") or "Notice"
                 amt = f" · **{_fmt_usd(r['award_amount'])}**" if r.get("award_amount") else ""
-                tech = _tech_flag(r.get("title", ""))
+                tech = _tech_flag(r.get("title", ""), naics=r.get("naics_code", ""))
                 lines.append(f"* 🆕 **{title}**{sol} — {ntype}{amt} · [SAM.gov]({r.get('sam_url')}){tech}")
             if len(new_sam) > 6:
                 lines.append(f"* _Plus {len(new_sam) - 6} more new notices in_ [SAM CSV]({SAM_CSV_URL})")
@@ -396,7 +452,7 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     lines.append("---")
     lines.append("")
     lines.append(
-        f"*Data: USAspending ({len(expired_contracts)} expired closeouts filtered; 90-day direct DoD lag vs. real-time 47QF GSA), "
+        f"*Data: USAspending (365d primes; {len(expired_contracts)} expired closeouts filtered; 90-day direct DoD lag vs. real-time 47QF GSA), "
         f"Sub-Awards (180d), SAM.gov API · {today_str} · "
         f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · [SAM CSV]({SAM_CSV_URL})*"
     )

@@ -68,7 +68,7 @@ flowchart LR
 ```
 
 ### Stage 1: Dollar-First Ingestion & Deduplication
-- **`scripts/fetch_usaspending.py`**: Queries `Contract` (`A–D`) and `IDV` (`IDV_A–E`) groups separately for DoD funding in Hawaiʻi (`HI`) ≥ $1M over 90 days. Tags `tier` (`Major ≥$10M` vs. `Mid $1M–$10M`), `status` (`Active` vs. `Expired/Closeout Mod`), and computes `est_monthly_burn_usd` strictly on `Active` contracts.
+- **`scripts/fetch_usaspending.py`**: Queries `Contract` (`A–D`) and `IDV` (`IDV_A–E`) groups separately for DoD funding in Hawaiʻi (`HI`) ≥ $1M over a **365-day lookback window** (capturing delayed direct Navy/Army/MILCON awards alongside real-time GSA `47QF` task orders). Tags `tier` (`Major ≥$10M` vs. `Mid $1M–$10M`), `sector_tag`, `status` (`Active` vs. `Expired/Closeout Mod`), and computes `est_monthly_burn_usd` strictly on `Active` contracts.
 - **`scripts/fetch_subawards.py`**: Queries USAspending sub-awards ≥ $500K where the sub-recipient is located in Hawaiʻi (`recipient_locations = HI`), capturing local economic retention from mainland or local primes.
 - **`scripts/fetch_sam_opportunities.py`**: Queries `api.sam.gov/opportunities/v2/search` (`state=HI`, past 30 days, `limit=100` in 1 API call) for `DEPT OF DEFENSE` notices with canonical `https://sam.gov/opp/{noticeId}/view` links.
 

@@ -22,11 +22,14 @@ except ImportError:
     SSL_CTX = ssl.create_default_context()
 
 
-def load_webhook_url(repo_root: Path) -> str:
-    """Load SLACK_WEBHOOK_URL from environment or .env file."""
-    url = os.environ.get("SLACK_WEBHOOK_URL", "").strip()
-    if url:
-        return url
+DEFAULT_GITHUB_REPO_URL = "https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel"
+
+
+def load_env_var(repo_root: Path, key: str, default: str = "") -> str:
+    """Load an environment variable from process env or local .env file."""
+    val = os.environ.get(key, "").strip()
+    if val:
+        return val
     env_path = repo_root / ".env"
     if env_path.exists():
         for line in env_path.read_text(encoding="utf-8").splitlines():
@@ -34,9 +37,14 @@ def load_webhook_url(repo_root: Path) -> str:
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, v = line.split("=", 1)
-            if k.strip() == "SLACK_WEBHOOK_URL":
+            if k.strip() == key:
                 return v.strip().strip('"').strip("'")
-    return ""
+    return default
+
+
+def load_webhook_url(repo_root: Path) -> str:
+    """Load SLACK_WEBHOOK_URL from environment or .env file."""
+    return load_env_var(repo_root, "SLACK_WEBHOOK_URL")
 
 
 def _convert_inline_mrkdwn(text: str) -> str:
@@ -61,12 +69,25 @@ def build_slack_payload(md: str) -> dict:
     def flush_section():
         if not current_lines:
             return
-        body = "\n".join(current_lines).strip()
-        if body:
-            # Slack section text max length is 3000 chars
+        # Slack section text max length is 3000 chars; split cleanly on line boundaries
+        chunk: list[str] = []
+        chunk_len = 0
+        for item in current_lines:
+            item_len = len(item) + (1 if chunk else 0)
+            if chunk and chunk_len + item_len > 2900:
+                blocks.append({
+                    "type": "section",
+                    "text": {"type": "mrkdwn", "text": "\n".join(chunk)},
+                })
+                chunk = [item[:2900]]
+                chunk_len = len(chunk[0])
+            else:
+                chunk.append(item[:2900])
+                chunk_len += item_len
+        if chunk:
             blocks.append({
                 "type": "section",
-                "text": {"type": "mrkdwn", "text": body[:3000]},
+                "text": {"type": "mrkdwn", "text": "\n".join(chunk)},
             })
         current_lines.clear()
 

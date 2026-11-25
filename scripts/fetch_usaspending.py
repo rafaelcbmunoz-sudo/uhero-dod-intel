@@ -29,7 +29,8 @@ except ImportError:
 API_URL = "https://api.usaspending.gov/api/v2/search/spending_by_award/"
 MIN_AWARD = 1_000_000
 MAJOR_THRESHOLD = 10_000_000
-LOOKBACK_DAYS = 90
+LOOKBACK_DAYS = 365
+MAX_PAGES = 5
 
 FIELDS = [
     "Award ID", "Award Type", "Recipient Name", "Award Amount",
@@ -91,17 +92,18 @@ def get_tier(amount_val: any) -> str:
         return "Mid ($1M–$10M)"
 
 
-def classify_sector(description: str, recipient: str = "") -> str:
+def classify_sector(description: str, recipient: str = "", sub_agency: str = "", award_id: str = "") -> str:
     """Deterministically map a prime award to a concise 2-word sector tag."""
-    blob = f"{description} {recipient}".lower()
-    if any(k in blob for k in ("sbir", "experimentation", "iteams", "maestro", "additive", "3d", "robotics", "autonomous")):
+    blob = f"{description} {recipient} {sub_agency}".lower()
+    aid = (award_id or "").upper()
+    if any(k in blob for k in ("sbir", "sttr", "experimentation", "iteams", "maestro", "additive", "3d print", "robotic", "autonomous", "uncrewed", "unmanned")):
         return "[R&D/Tech]"
+    if any(k in blob for k in ("ship", "drydock", "dry dock", "pacflt", "score modular", "vessel", "hull", "maritime", "naval shipyard")) or aid.startswith("N32253"):
+        return "[Ship Repair]"
+    if any(k in blob for k in ("modular facility", "construction", "site work", "water", "dredg", "pier", "wharf", "infrastructure", "milcon", "navfac", "facilities engineering", "corps of engineers")) or aid.startswith(("N62478", "N62742", "W9128A")):
+        return "[MILCON]"
     if any(k in blob for k in ("c4", "c5isr", "network", "agun", "cyber", "software", "cross domain", "deoc", "it system", "j6 support")):
         return "[IT/Cyber]"
-    if any(k in blob for k in ("ship", "drydock", "dry dock", "pacflt", "score modular", "vessel", "hull", "maritime")):
-        return "[Ship Repair]"
-    if any(k in blob for k in ("modular facility", "construction", "site work", "water", "dredg", "pier", "wharf", "infrastructure", "milcon")):
-        return "[MILCON]"
     if any(k in blob for k in ("deloitte", "professional services", "acquisition support", "genmod", "financial management", "analytic", "consulting")):
         return "[Consulting]"
     return "[Base Ops]"
@@ -140,11 +142,11 @@ def build_payload(award_type_codes: list[str], page: int = 1) -> dict:
 
 
 def _fetch_group(codes: list[str], category_label: str) -> list[dict]:
-    """Page through the API for one award-type group."""
+    """Page through the API for one award-type group (up to MAX_PAGES)."""
     rows: list[dict] = []
     page = 1
     today_str = datetime.now().strftime("%Y-%m-%d")
-    while True:
+    while page <= MAX_PAGES:
         payload = json.dumps(build_payload(codes, page)).encode()
         req = Request(API_URL, data=payload,
                       headers={"Content-Type": "application/json"})
@@ -163,11 +165,13 @@ def _fetch_group(codes: list[str], category_label: str) -> list[dict]:
             tier = get_tier(award_amount)
             desc_clean = (r.get("Description") or "").strip()
             rec_clean = r.get("Recipient Name", "")
-            sector = classify_sector(desc_clean, rec_clean)
+            sub_ag = r.get("Awarding Sub Agency", "")
+            aid_val = r.get("Award ID", "")
+            sector = classify_sector(desc_clean, rec_clean, sub_ag, aid_val)
             burn = compute_monthly_burn(category_label, status, award_amount, start_date, end_date)
 
             rows.append({
-                "award_id": r.get("Award ID", ""),
+                "award_id": aid_val,
                 "tier": tier,
                 "sector_tag": sector,
                 "status": status,
@@ -225,7 +229,12 @@ def main():
         status = get_status(old_row.get("end_date", ""), today_str)
         old_row["status"] = status
         old_row["tier"] = get_tier(old_row.get("award_amount"))
-        old_row["sector_tag"] = classify_sector(old_row.get("description", ""), old_row.get("recipient_name", ""))
+        old_row["sector_tag"] = classify_sector(
+            old_row.get("description", ""),
+            old_row.get("recipient_name", ""),
+            old_row.get("awarding_sub_agency", ""),
+            aid,
+        )
         if not old_row.get("first_observed"):
             old_row["first_observed"] = old_row.get("start_date") or today_str
         old_row["last_observed"] = today_str
