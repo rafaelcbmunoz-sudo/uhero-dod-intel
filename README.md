@@ -32,15 +32,18 @@ uhero-dod-intel/
 ├── skills/
 │   └── dod-intel -> ../.agents/skills/dod-intel  # Symlink for Claude Code skill discovery
 ├── scripts/
-│   ├── fetch_usaspending.py             # USAspending.gov prime awards (≥ $1M) & burn rate
+│   ├── fetch_monthly_series.py        # 5+ yr monthly DoD net obligations, TTM & OLDCC/DBEDT check
+│   ├── fetch_usaspending.py             # USAspending.gov prime awards (≥ $1M), burn rate & local-prime flag
 │   ├── fetch_subawards.py               # USAspending.gov HI sub-awards (≥ $500K local retention)
 │   ├── fetch_sam_opportunities.py       # SAM.gov Opportunities v2 API extractor (HI DoD)
 │   ├── generate_delta_brief.py          # Cumulative state-backed Issue #1 / Issue #2+ generator
 │   └── post_to_slack.py                 # Slack Block Kit webhook poster
 ├── data/
-│   ├── hawaii_dod_awards.csv            # DoD prime awards (≥ $1M) with tier, status & burn rate
+│   ├── hawaii_dod_monthly_series.csv    # Monthly HI DoD net obligations, TTM & local-prime share
+│   ├── hawaii_dod_awards.csv            # DoD prime awards (≥ $1M) with tier, status & local-prime flag
 │   ├── hawaii_dod_subawards.csv         # DoD sub-awards (≥ $500K) paid to HI firms
 │   ├── hawaii_sam_opps.csv              # Active HI DoD SAM.gov solicitations & notices
+│   ├── weekly_snapshots.csv             # Lightweight 1-row-per-week historical summary table
 │   └── brief_state.json                 # Weekly snapshot state for stacked Issue #N comparisons
 ├── outputs/
 │   └── weekly_slack_brief.md            # Concise weekly brief (Issue #1 baseline / Issue #2+ delta)
@@ -68,12 +71,13 @@ flowchart LR
 ```
 
 ### Stage 1: Dollar-First Ingestion & Deduplication
-- **`scripts/fetch_usaspending.py`**: Queries `Contract` (`A–D`) and `IDV` (`IDV_A–E`) groups separately for DoD funding in Hawaiʻi (`HI`) ≥ $1M over a **365-day lookback window** (capturing delayed direct Navy/Army/MILCON awards alongside real-time GSA `47QF` task orders). Tags `tier` (`Major ≥$10M` vs. `Mid $1M–$10M`), `sector_tag`, `status` (`Active` vs. `Expired/Closeout Mod`), and computes `est_monthly_burn_usd` strictly on `Active` contracts.
+- **`scripts/fetch_monthly_series.py`**: Queries USAspending `spending_over_time` from FY2021 (`2020-10-01`) through today (no \$1M floor) across funding, local-prime, and awarding DoD filters. Writes `data/hawaii_dod_monthly_series.csv` with rolling TTM net obligations, TTM local-prime share, and 90-day lag-window flags, and prints an OLDCC/MACRO & DBEDT reconciliation table.
+- **`scripts/fetch_usaspending.py`**: Queries `Contract` (`A–D`) and `IDV` (`IDV_A–E`) groups separately for DoD funding in Hawaiʻi (`HI`) ≥ $1M over a **365-day lookback window** (capturing delayed direct Navy/Army/MILCON awards alongside real-time GSA `47QF` task orders). Tags `tier` (`Major ≥$10M` vs. `Mid $1M–$10M`), `sector_tag`, `status` (`Active` vs. `Expired/Closeout Mod`), `recipient_state`, `is_local_prime`, and computes `est_monthly_burn_usd` strictly on `Active` contracts.
 - **`scripts/fetch_subawards.py`**: Queries USAspending sub-awards ≥ $500K where the sub-recipient is located in Hawaiʻi (`recipient_locations = HI`), capturing local economic retention from mainland or local primes.
 - **`scripts/fetch_sam_opportunities.py`**: Queries `api.sam.gov/opportunities/v2/search` (`state=HI`, past 30 days, `limit=100` in 1 API call) for `DEPT OF DEFENSE` notices with canonical `https://sam.gov/opp/{noticeId}/view` links.
 
 ### Stage 2: Stacked Issue Generation (`Issue #1` → `Issue #2+`)
-- **`scripts/generate_delta_brief.py`**: Uses `data/brief_state.json` so **Issue #1** provides the complete active baseline while **Issue #2+** stacks cleanly on top of the prior Issue (`Update vs. Issue #N-1`), displaying exact portfolio deltas (`Active`, `Obligated`, `Burn/mo`, `Subs`) and flagging `🆕` new items, `📈` modified obligations, and `⏹️` newly expired contracts.
+- **`scripts/generate_delta_brief.py`**: Leads with mature TTM net obligations and local-prime share from `data/hawaii_dod_monthly_series.csv`, pairs them with active multi-year backlog and sub-award retention, and uses `data/brief_state.json` so **Issue #1** provides the complete active baseline while **Issue #2+** stacks cleanly on top of the prior Issue (`Update vs. Issue #N-1`). When run with `--save-state`, upserts a 1-row summary into `data/weekly_snapshots.csv`.
 - **Antigravity Agent OSINT**: Checks `defense.gov/News/Contracts/` ($7.5M+ daily awards), `poh.usace.army.mil`, and `pacific.navfac.navy.mil` for past-7-day dollar-quantified Hawaiʻi MILCON releases.
 
 ### Stage 3: Slack Block Kit Delivery
@@ -119,6 +123,7 @@ cp .env.example .env
 
 ### Run Manually
 ```bash
+python3 scripts/fetch_monthly_series.py
 python3 scripts/fetch_usaspending.py
 python3 scripts/fetch_subawards.py
 python3 scripts/fetch_sam_opportunities.py

@@ -1,5 +1,5 @@
 # 🏝️ UHERO DoD Intel — Issue #1 (Baseline)
-**Week of Nov 18–Nov 24, 2026** · **248 Active Primes** ($9.19B obligated | ~$208.74M/mo burn) · **17 HI Sub-Awards** ($22.8M) · [Primes CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv) · [Subs CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_subawards.csv) · [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv)
+**Week of Nov 18–Nov 24, 2026** · **TTM Net Obligations: $3.67B** (-33.6% YoY, mature thru 2026-08) · **Local-Prime Share: 48.3%** · **385 Active Primes** ($9.41B active multi-year backlog) · **17 HI Sub-Awards** ($22.8M) · [Primes CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv) · [Subs CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_subawards.csv) · [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv) · [Monthly Series CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_monthly_series.csv)
 
 ---
 
@@ -13,13 +13,13 @@
 * **Ies Downstream** [Base Ops] — $172.2M ($2.87M/mo) · thru 10/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_SPE60323C5000_9700_-NONE-_-NONE-)
 * **Nan** [MILCON] — $134.5M ($2.24M/mo) · thru 08/2030 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6247825F0093_9700_N6247822D4009_9700)
 * **Kgjj Engineering Solutions** [MILCON] — $131.6M ($2.58M/mo) · thru 11/2028 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W9127S24F0100_9700_W9127S23D6026_9700)
-* **Hawaiian Electric Company** [MILCON] — $128.1M ($0.31M/mo) · thru 12/2041 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6274268C0001_9700_-NONE-_-NONE-)
+* **Hawaiian Electric Company** [Base Ops] — $128.1M ($0.31M/mo) · thru 12/2041 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6274268C0001_9700_-NONE-_-NONE-)
 * **Mndpi Pacific Jv** [Ship Repair] — $120.2M ($1.50M/mo) · thru 07/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6274221F0302_9700_N6274220D0004_9700)
 * **Deloitte Consulting** [Consulting] — $120.1M ($4.14M/mo) · thru 07/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_47QFCA25F0010_4732_GS00Q14OADU113_4732)
 * **Booz Allen Hamilton** [Base Ops] — $117.7M ($1.96M/mo) · thru 08/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_FA807522F0062_9700_FA807518D0004_9700)
 * **Nan** [MILCON] — $115.9M ($4.64M/mo) · thru 06/2028 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6247826F0094_9700_N6247825D4048_9700)
 * **Conti Federal Services** [MILCON] — $97.3M ($2.16M/mo) · thru 08/2029 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W9128A26CA002_9700_-NONE-_-NONE-)
-* _Plus **97 more ≥$10M primes** ($3.25B) and **136 mid-tier $1M–$10M primes** ($669.1M, $24.34M/mo) in_ [Primes CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv)
+* _Plus **97 more ≥$10M primes** ($3.25B) and **273 mid-tier $1M–$10M primes** ($889.2M, $33.43M/mo) in_ [Primes CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv)
 
 ### 2. Local HI Sub-Awards (≥ $500K Retained In-State)
 * **Marisco** — $4.2M from _Vigor Marine_ (05/2026) · [Prime Award](https://www.usaspending.gov/award/CONT_AWD_N0002426C4411_9700_-NONE-_-NONE-)
@@ -39,6 +39,10 @@
 * **Taxiway Centerline Lights** (`N6274226TAXIWAYCL`) — Sources Sought · [SAM.gov](https://sam.gov/opp/13cf2d50d6e640c8825b5044ac367021/view) [MILCON]
 * _Plus 55 more active HI DoD notices in_ [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv)
 
+### 4. Forecast & Housing Watch
+* **Construction Labor & Housing Pressure:** How much of the active MILCON/Ship Repair backlog (led by Dry Dock 3 at $3.07B) is drawing mainland specialty labor into Oʻahu rental/housing markets vs. local trades?
+* **Obligation Pacing vs. Macroeconomic Cycle:** With mature TTM net obligations at $3.67B (-33.6% YoY), does the pullback from FY24–FY25 peaks signal slower DoD contract outlays in 2027, or merely timing lumpiness ahead of new MCON awards?
+
 ---
 
-*Data: USAspending (365d primes; 255 expired closeouts filtered; 90-day direct DoD lag vs. real-time 47QF GSA), Sub-Awards (180d), SAM.gov API · 2026-11-24 · [Primes CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv) · [Subs CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_subawards.csv) · [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv)*
+*Data: USAspending TTM mature thru 2026-08 (90-day direct DoD lag vs. real-time 47QF GSA; 367 expired closeouts filtered), Sub-Awards (180d), SAM.gov API · Benchmarks: OLDCC/MACRO FY23 ($4.03B funding vs. ~$3.2B awarding benchmark) & FY24 ($5.76B funding); DBEDT local-prime range 44–55% (current TTM: 48.3%) · 2026-11-24 · [Primes CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv) · [Subs CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_subawards.csv) · [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv) · [Monthly Series CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_monthly_series.csv)*
