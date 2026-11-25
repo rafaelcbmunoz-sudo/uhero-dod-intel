@@ -31,7 +31,7 @@
 * **BAFS Construction Material and Delivery** (`FA521527Q0002`) — Combined Synopsis/Solicitation · [SAM.gov](https://sam.gov/opp/3a5fe2f20b304889b0f17687c4ada66d/view)
 * **FORECAST OF PROJECTED OTHER TRANSACTION AUTHORITY (OTA) ACQUISITIONS WITHIN THE U.S. ** — Special Notice · [SAM.gov](https://sam.gov/opp/04f5890dafc541c1a9603d70a94262ad/view)
 * **Construct Egress JBPHH HI** (`W50SLF27RA001`) — Solicitation · [SAM.gov](https://sam.gov/opp/8b3e1e1b580c4eb68c5f1f2d54f69712/view)
-* _Plus 54 more active HI DoD notices in_ [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv)
+* _Plus 55 more active HI DoD notices in_ [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv)
 
 ---
 
