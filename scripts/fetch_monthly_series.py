@@ -182,13 +182,23 @@ def print_reconciliation_table(
         diff_m = (f_val - a_val) / 1e6
         loc_pct = (fy_local[fy] / f_val) * 100 if f_val else 0.0
         note = ""
-        if fy == 2023:
-            note = "OLDCC/MACRO FY23 contract benchmark: ~$3.2B"
+        if fy == 2021:
+            note = "OLDCC/DBEDT FY21 benchmark: $2.61B (awarding -10.8%)"
+        elif fy == 2022:
+            note = "OLDCC/DBEDT FY22 benchmark: $3.24B (awarding -12.8%)"
+        elif fy == 2023:
+            note = "OLDCC/DBEDT FY23 benchmark: $3.63B (awarding ties)"
         elif fy == 2024:
             note = "FY24 full-year actuals"
         elif fy == 2026:
             note = "Includes 90d lag window (Sep 2026)"
         print(f"FY{fy:<10} ${f_val/1e9:>12.2f}B ${a_val/1e9:>13.2f}B {diff_m:>+11.1f}M {loc_pct:>11.1f}%  {note}")
+
+    print(
+        "\nNote: Headline series uses Funding-agency DoD (captures GSA 47QF assisted-acquisition "
+        "task orders; runs ~10–15% above Awarding-agency). Awarding-agency ties OLDCC/DBEDT in "
+        "FY23 ($3.62B vs. $3.63B) and runs 11–13% below OLDCC in FY21–FY22."
+    )
 
     mature_rows = [r for r in rows if not r["is_lag_window"] and r["ttm_net_obligations_usd"] != ""]
     raw_latest = rows[-1]

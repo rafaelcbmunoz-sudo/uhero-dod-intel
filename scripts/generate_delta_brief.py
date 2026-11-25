@@ -355,10 +355,9 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         lines.append(f"# 🏝️ UHERO DoD Intel — Issue #{issue_num} (Baseline)")
         lines.append(
             f"**Week of {week_label}** · "
-            f"**TTM Net Obligations: {ttm_usd_str}** ({yoy_str}, mature thru {ttm_month}) · "
+            f"**TTM Net Obligations: {ttm_usd_str}** (mature thru {ttm_month}) · "
             f"**Local-Prime Share: {local_share_str}** · "
             f"**{len(active_contracts)} Active Primes** ({_fmt_usd(active_backlog)} active multi-year backlog) · "
-            f"**{len(subawards)} HI Sub-Awards** ({_fmt_usd(sub_total)}) · "
             f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · "
             f"[SAM CSV]({SAM_CSV_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL})"
         )
@@ -368,17 +367,15 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         d_count = len(active_contracts) - int(prev_state.get("active_contracts", 0))
         prev_backlog = float(prev_state.get("active_backlog_usd", prev_state.get("active_obligated_usd", 0)))
         d_obl = active_backlog - prev_backlog
-        d_sub = sub_total - float(prev_state.get("subawards_total_usd", 0))
         cnt_delta = f" ({'+' if d_count >= 0 else ''}{d_count})" if d_count != 0 else ""
 
         lines.append(f"# 🏝️ UHERO DoD Intel — Issue #{issue_num} (Update vs. Issue #{prev_num})")
         lines.append(
             f"**Week of {week_label}** · "
-            f"**TTM Net Obligations: {ttm_usd_str}** ({yoy_str}, mature thru {ttm_month}) · "
+            f"**TTM Net Obligations: {ttm_usd_str}** (mature thru {ttm_month}) · "
             f"**Local-Prime Share: {local_share_str}** · "
             f"vs. Issue #{prev_num} ({prev_date}): "
-            f"**{len(active_contracts)} Active Primes{cnt_delta}** ({_fmt_usd(active_backlog)} active multi-year backlog, {_fmt_signed_usd(d_obl)}) · "
-            f"Subs **{_fmt_usd(sub_total)}** ({_fmt_signed_usd(d_sub)})"
+            f"**{len(active_contracts)} Active Primes{cnt_delta}** ({_fmt_usd(active_backlog)} active multi-year backlog, {_fmt_signed_usd(d_obl)})"
         )
 
     lines.append("")
@@ -528,24 +525,15 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
             lines.append(f"* No new Hawaiʻi DoD notices on SAM.gov since Issue #{prev_num} ({prev_date}). ([SAM CSV]({SAM_CSV_URL}))")
 
     lines.append("")
-    lines.append("### 4. Forecast & Housing Watch")
-    lines.append(
-        "* **Construction Labor & Housing Pressure:** How much of the active MILCON/Ship Repair backlog "
-        "(led by Dry Dock 3 at $3.07B) is drawing mainland specialty labor into Oʻahu rental/housing markets vs. local trades?"
-    )
-    lines.append(
-        f"* **Obligation Pacing vs. Macroeconomic Cycle:** With mature TTM net obligations at {ttm_usd_str} ({yoy_str}), "
-        "does the pullback from FY24–FY25 peaks signal slower DoD contract outlays in 2027, or merely timing lumpiness ahead of new MCON awards?"
-    )
-    lines.append("")
     lines.append("---")
     lines.append("")
     fy23_str = _fmt_usd(ttm_info["fy23_usd"]) if ttm_info.get("fy23_usd") else "$4.03B"
     fy24_str = _fmt_usd(ttm_info["fy24_usd"]) if ttm_info.get("fy24_usd") else "$5.76B"
     lines.append(
-        f"*Data: USAspending TTM mature thru {ttm_month} (90-day direct DoD lag vs. real-time 47QF GSA; "
-        f"{len(expired_contracts)} expired closeouts filtered), Sub-Awards (180d), SAM.gov API · "
-        f"Benchmarks: OLDCC/MACRO FY23 ({fy23_str} funding vs. ~$3.2B awarding benchmark) & FY24 ({fy24_str} funding); "
+        f"*Data: USAspending funding-agency DoD TTM mature thru {ttm_month} (captures GSA 47QF; runs 10–15% above awarding-agency; "
+        f"90-day direct DoD lag; {len(expired_contracts)} expired closeouts filtered), Sub-Awards (180d), SAM.gov API · "
+        f"Benchmarks: OLDCC/DBEDT FY22 $3.24B & FY23 $3.63B (awarding-agency ties FY23 at $3.62B; FY21–FY22 awarding run 11–13% below OLDCC; "
+        f"funding-agency FY23 {fy23_str} & FY24 {fy24_str}); "
         f"DBEDT local-prime range 44–55% (current TTM: {local_share_str}) · {today_str} · "
         f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · "
         f"[SAM CSV]({SAM_CSV_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL})*"
