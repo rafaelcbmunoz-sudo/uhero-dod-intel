@@ -1,50 +1,52 @@
 ---
 name: dod-intel
 description: >
-  Track Hawaiʻi Department of Defense procurement (≥ $10 M), SAM.gov bids,
-  and Hawaiʻi DoD Advanced Manufacturing / 3D-printing / robotics partnerships.
-  Produces a concise weekly Slack Block Kit digest for UHERO economists.
+  Track Hawaiʻi Department of Defense dollar contract obligations (≥ $1M primes,
+  ≥ $500K local HI sub-awards), active monthly burn rates, and SAM.gov pre-award
+  solicitations for UHERO macroeconomic forecasting.
 ---
 
-# DoD Intel — Hawaiʻi Procurement & Advanced Manufacturing Tracker
+# DoD Intel — Hawaiʻi Dollar-First Defense Forecasting Tracker
 
 ## Scope
 
-This skill covers **two domains only**:
+This skill prioritizes **quantifiable dollar flows and economic impact** for UHERO forecasting:
 
-1. **Hawaiʻi DoD Contract Awards & Solicitations** — active DoD contracts and IDVs (≥ $10 M) placed in or benefiting Hawaiʻi, plus active SAM.gov pre-award solicitations.
-2. **Hawaiʻi DoD Advanced Manufacturing Partnerships** — 3D printing, robotics, digital manufacturing, and workforce/university collaborations (e.g., *The Forge*, PHNSY iLab/STARR, HonCC IBAS, UH Mānoa).
-
-Everything outside these two lanes is out of scope.
+1. **Hawaiʻi DoD Prime Contracts & IDVs (≥ $1M)** — separated into `Major (≥$10M)` and `Mid ($1M–$10M)`, with active monthly burn pacing (`est_monthly_burn_usd`).
+2. **Local Hawaiʻi Sub-Awards (≥ $500K)** — tracks subcontracted dollars retained by Hawaiʻi-based firms (`recipient_locations = HI`), separating local economic impact from mainland prime leakage.
+3. **Pre-Award & Same-Day Pipeline** — SAM.gov solicitations/award notices, Pentagon `defense.gov/News/Contracts/` releases (≥ $7.5M), and local MILCON dollar announcements (`poh.usace.army.mil`, `pacific.navfac.navy.mil`).
 
 ## Data Lag & Coverage Rule
 
 - **USAspending.gov Reporting Dynamics**: Direct military branch commands (Army, Navy, Air Force) carry up to a **90-day statutory reporting delay** on USAspending.gov, whereas GSA-awarded (`47QF`) DoD-funded contracts appear via near-real-time commercial FPDS feeds.
-- **Closing the 90-Day Blind Spot**: Always pair the USAspending pull with `scripts/fetch_sam_opportunities.py` (SAM.gov Opportunities v2 API, single call `limit=100`), `scripts/fetch_adv_mfg_feeds.py` (UH News WP JSON + DVIDS RSS), and targeted searches on `defense.gov/News/Contracts/` and `htdc.org` (which block automated scripts with `403`).
+- **Closing the 90-Day Blind Spot**: Always pair USAspending primes and sub-awards with `scripts/fetch_sam_opportunities.py` (SAM.gov Opportunities v2 API) and targeted searches on `defense.gov/News/Contracts/` and local USACE/NAVFAC MILCON releases.
 
 ## Weekly Workflow (3 Steps)
 
-### Step 1 — Run Deterministic Data Fetchers
+### Step 1 — Run Dollar-First Data Fetchers & Build Stacked Issue
 
 ```bash
 python3 scripts/fetch_usaspending.py
+python3 scripts/fetch_subawards.py
 python3 scripts/fetch_sam_opportunities.py
-python3 scripts/fetch_adv_mfg_feeds.py
-python3 scripts/generate_delta_brief.py --mode delta --days 7
+python3 scripts/generate_delta_brief.py --mode auto --save-state
 ```
 
-- `data/hawaii_dod_awards.csv`: Tags `status` (`Active` vs. `Expired/Closeout Mod`), separates `Contract` vs. `IDV`, computes `est_monthly_burn_usd` strictly on `Active` contracts, and preserves `first_observed` / `last_observed`.
+- `data/hawaii_dod_awards.csv`: Primes ≥ $1M tagged by `tier` (`Major ≥$10M` vs. `Mid $1M–$10M`) and `status` (`Active` vs. `Expired/Closeout Mod`).
+- `data/hawaii_dod_subawards.csv`: DoD sub-awards ≥ $500K paid to Hawaiʻi-based subcontractors.
 - `data/hawaii_sam_opps.csv`: Active HI DoD opportunities from SAM.gov (`https://sam.gov/opp/{noticeId}/view`).
-- `data/hawaii_adv_mfg_news.csv`: Hawaiʻi DoD + advanced manufacturing releases from UH News & DVIDS.
+- `data/brief_state.json`: Persistent Issue counter & snapshot so **Issue #1** gives the full baseline and **Issue #2+** stacks cleanly on top of the previous Issue (`vs. Issue #N-1`).
 
-### Step 2 — Check Firewall-Protected Official Sources (Past 7 Days)
+### Step 2 — Check Firewall-Protected & Local MILCON Sources (Dollar Awards Only)
 
-Use web search to check the two official primary sources that block automated scripts (`403`), and merge any relevant past-7-day Hawaiʻi items into `outputs/weekly_slack_brief.md` (with `🆕` flags and verified canonical URLs):
+Use web search to check for any **past-7-day Hawaiʻi dollar contract awards (≥ $1M)** not yet reflected in USAspending, and merge verified canonical links with `🆕` flags into `outputs/weekly_slack_brief.md`:
 
-| # | Source | What to look for |
-|---|--------|------------------|
-| 1 | [defense.gov/News/Contracts/](https://www.defense.gov/News/Contracts/) | Daily contract announcements mentioning Hawaiʻi ($7.5M+) |
-| 2 | [htdc.org](https://www.htdc.org) | HTDC programs: *The Forge*, Innovate Hawaiʻi, defense-tech |
+| # | Source | What to extract (Dollar-Focused) |
+|---|---|---|
+| 1 | [defense.gov/News/Contracts/](https://www.defense.gov/News/Contracts/) | Daily Pentagon contract announcements mentioning Hawaiʻi ($7.5M+) with contract ceiling/amount and completion date |
+| 2 | [poh.usace.army.mil](https://www.poh.usace.army.mil) & [pacific.navfac.navy.mil](https://pacific.navfac.navy.mil) | Local MILCON / infrastructure contract award values and timelines |
+
+*(Exclude qualitative news or unquantified PR stories without contract dollar figures.)*
 
 ### Step 3 — Post Concise Digest to Slack
 
@@ -52,22 +54,21 @@ Use web search to check the two official primary sources that block automated sc
 python3 scripts/post_to_slack.py
 ```
 
-- Converts `outputs/weekly_slack_brief.md` into Slack Block Kit sections with direct links to all 3 GitHub CSVs (`hawaii_dod_awards.csv`, `hawaii_sam_opps.csv`, `hawaii_adv_mfg_news.csv`).
+- Converts `outputs/weekly_slack_brief.md` into Slack Block Kit sections with direct links to `hawaii_dod_awards.csv`, `hawaii_dod_subawards.csv`, and `hawaii_sam_opps.csv`.
 
 ## Economic Rules
 
 - **Always separate IDIQ max ceiling from actual obligated dollars.** Tag `award_category` explicitly (`Contract` vs. `IDV`), leaving `est_monthly_burn_usd` blank for IDVs.
-- **Filter Expired/Closeout Mods from Active Burn:** Only `Active` contracts (`end_date >= today`) appear in active monthly burn totals and Issue #1's active table.
-- **Include a direct clickable canonical link** (`200 OK`, never generic homepages or `/opp/search` SPA errors) for every item cited.
+- **Filter Expired/Closeout Mods from Active Burn:** Only `Active` contracts (`end_date >= today`) appear in active monthly burn totals.
+- **Track Local Retention via Sub-Awards:** Always distinguish prime obligations (which may go to mainland firms) from sub-awards retained by Hawaiʻi-based entities.
+- **Include a direct clickable canonical link** (`200 OK`) for every item cited.
 
-## Issue #1 Overview vs. Weekly Delta Rule
+## Issue #1 Overview vs. Stacked Weekly Updates
 
-- **Issue #1 (Week 1 Baseline):** Complete baseline overview of active Hawaiʻi DoD awards (≥ $10M), active solicitations, and advanced manufacturing initiatives.
-- **Issue #2+ (Subsequent Weeks — Delta Only):** Show **only what is new** since the previous brief and flag new items (`🆕`):
-  - **Awards:** Report only `Active` / `IDV` rows where `first_observed` is from the past 7 days (or where `award_amount`/`end_date` changed). If none, state `No new ≥ $10M awards observed` in one line alongside the current active count, obligated total, and monthly burn.
-  - **Solicitations & Adv. Mfg:** Report only new past-7-day items, linking to the full CSVs on GitHub.
+- **Issue #1 (Baseline):** Full active overview of Hawaiʻi DoD prime contracts, local sub-awards, and active SAM.gov solicitations.
+- **Issue #2+ (Stacked Updates):** Compares directly against `data/brief_state.json` from the prior Issue (`Update vs. Issue #N-1`), reporting portfolio deltas (`Active`, `Obligated`, `Burn/mo`, `Subs`) and flagging only `🆕` new awards/bids, `📈` modified amounts/dates, and `⏹️` newly expired contracts.
 
 ## Tone & Format
 
-- Keep the Slack message ultra-concise and scannable at first glance (1-line summary header with CSV links, short 1-line bullets, muted footer).
+- Keep the Slack message ultra-concise and scannable at first glance (1-line header with portfolio totals & CSV links, short 1-line bullets, muted footer).
 - Plain, concise economist prose—no hype, no AI clichés, no unsolicited questions.

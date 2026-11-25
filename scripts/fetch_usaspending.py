@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """
-Fetch Hawaiʻi DoD contract awards (≥ $10 M) from USAspending.gov.
+Fetch Hawaiʻi DoD prime contract awards (≥ $1M) from USAspending.gov.
 
 Uses the public USAspending.gov REST endpoint with zero API keys required.
 Features:
 - Separate queries for firm Contracts vs. IDVs
-- Explicit award_category tagging (Contract vs. IDV)
+- Tier tagging: Major (≥$10M) vs. Mid ($1M–$10M)
 - Status tracking: Active (end_date >= today) vs. Expired/Closeout Mod
 - Deterministic est_monthly_burn_usd computed ONLY for Active Contract rows
 - Change-detection append and deduplication by award_id (preserves first_observed)
-- Terminal verification summary with active burn total
 
 Output: data/hawaii_dod_awards.csv
 """
@@ -28,7 +27,8 @@ except ImportError:
     SSL_CTX = ssl.create_default_context()
 
 API_URL = "https://api.usaspending.gov/api/v2/search/spending_by_award/"
-MIN_AWARD = 10_000_000
+MIN_AWARD = 1_000_000
+MAJOR_THRESHOLD = 10_000_000
 LOOKBACK_DAYS = 90
 
 FIELDS = [
@@ -39,6 +39,7 @@ FIELDS = [
 
 CSV_COLUMNS = [
     "award_id",
+    "tier",
     "status",
     "award_category",
     "award_type",
@@ -54,7 +55,6 @@ CSV_COLUMNS = [
     "last_observed",
 ]
 
-# API requires separate queries for contracts vs. IDVs
 CONTRACT_CODES = ["A", "B", "C", "D"]
 IDV_CODES = ["IDV_A", "IDV_B", "IDV_B_A", "IDV_B_B", "IDV_B_C",
              "IDV_C", "IDV_D", "IDV_E"]
@@ -81,6 +81,13 @@ def get_status(end_date_str: str, today_str: str) -> str:
         return "Expired/Closeout Mod"
     except Exception:
         return "Active"
+
+
+def get_tier(amount_val: any) -> str:
+    try:
+        return "Major (≥$10M)" if float(amount_val or 0) >= MAJOR_THRESHOLD else "Mid ($1M–$10M)"
+    except (ValueError, TypeError):
+        return "Mid ($1M–$10M)"
 
 
 def compute_monthly_burn(category: str, status: str, amount_val: any, start_str: str, end_str: str) -> any:
@@ -136,10 +143,12 @@ def _fetch_group(codes: list[str], category_label: str) -> list[dict]:
             start_date = r.get("Start Date", "")
             end_date = r.get("End Date", "")
             status = get_status(end_date, today_str)
+            tier = get_tier(award_amount)
             burn = compute_monthly_burn(category_label, status, award_amount, start_date, end_date)
 
             rows.append({
                 "award_id": r.get("Award ID", ""),
+                "tier": tier,
                 "status": status,
                 "award_category": category_label,
                 "award_type": r.get("Award Type", category_label),
@@ -180,23 +189,21 @@ def main():
     out_path = out_dir / "hawaii_dod_awards.csv"
     today_str = datetime.now().strftime("%Y-%m-%d")
 
-    # 1. Fetch live awards from USAspending
     contract_awards = _fetch_group(CONTRACT_CODES, "Contract")
     idv_awards = _fetch_group(IDV_CODES, "IDV")
     fetched_awards = contract_awards + idv_awards
 
-    # 2. Change-Detection Append (Never Overwrite History)
     existing_records = load_existing_csv(out_path)
     newly_added = 0
     updated_existing = 0
 
     merged_records: dict[str, dict] = {}
-    # Keep historical records that might not be in the current 90-day window
     for aid, old_row in existing_records.items():
         cat = old_row.get("award_category") or old_row.get("award_type") or "Contract"
         old_row["award_category"] = "IDV" if "IDV" in cat else "Contract"
         status = get_status(old_row.get("end_date", ""), today_str)
         old_row["status"] = status
+        old_row["tier"] = get_tier(old_row.get("award_amount"))
         if not old_row.get("first_observed"):
             old_row["first_observed"] = old_row.get("start_date") or today_str
         old_row["last_observed"] = today_str
@@ -205,12 +212,10 @@ def main():
         )
         merged_records[aid] = old_row
 
-    # Update with freshly fetched awards
     for award in fetched_awards:
         aid = award["award_id"]
         if aid in merged_records:
-            orig_first_observed = merged_records[aid].get("first_observed") or today_str
-            award["first_observed"] = orig_first_observed
+            award["first_observed"] = merged_records[aid].get("first_observed") or today_str
             award["last_observed"] = today_str
             merged_records[aid] = award
             updated_existing += 1
@@ -220,7 +225,6 @@ def main():
             merged_records[aid] = award
             newly_added += 1
 
-    # 3. Sort cleanly by award_category (Contract first), then award_amount descending
     final_rows = list(merged_records.values())
     final_rows.sort(
         key=lambda r: (
@@ -229,15 +233,12 @@ def main():
         )
     )
 
-    # 4. Save to CSV
     with open(out_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
         writer.writeheader()
         for r in final_rows:
-            clean_row = {col: r.get(col, "") for col in CSV_COLUMNS}
-            writer.writerow(clean_row)
+            writer.writerow({col: r.get(col, "") for col in CSV_COLUMNS})
 
-    # 5. Terminal verification summary
     active_contracts = sum(1 for r in final_rows if r.get("award_category") == "Contract" and r.get("status") == "Active")
     expired_contracts = sum(1 for r in final_rows if r.get("award_category") == "Contract" and r.get("status") != "Active")
     total_idvs = sum(1 for r in final_rows if r.get("award_category") == "IDV")

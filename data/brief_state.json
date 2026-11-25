@@ -1,0 +1,201 @@
+{
+  "issue_number": 1,
+  "last_run_date": "2026-11-24",
+  "active_contracts": 14,
+  "active_obligated_usd": 1019922082.5,
+  "active_burn_usd": 26622227.96,
+  "subawards_total_usd": 22792456.72,
+  "awards": {
+    "47QFCA23F0046": {
+      "status": "Active",
+      "award_amount": 243482962.0,
+      "end_date": "2027-08-31"
+    },
+    "47QFCA20F0066": {
+      "status": "Active",
+      "award_amount": 242256949.56,
+      "end_date": "2027-04-03"
+    },
+    "47QFCA24F0039": {
+      "status": "Active",
+      "award_amount": 201346262.65,
+      "end_date": "2027-03-05"
+    },
+    "47QFEA20F0016": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 157280052.09,
+      "end_date": "2025-09-16"
+    },
+    "47QFCA19F0011": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 126949546.09,
+      "end_date": "2024-03-21"
+    },
+    "47QFCA25F0010": {
+      "status": "Active",
+      "award_amount": 120067538.0,
+      "end_date": "2027-07-31"
+    },
+    "47QFCA21C0021": {
+      "status": "Active",
+      "award_amount": 89238633.0,
+      "end_date": "2027-02-05"
+    },
+    "47QFCA24F0005": {
+      "status": "Active",
+      "award_amount": 46824723.0,
+      "end_date": "2027-01-11"
+    },
+    "47QFPA19F0060": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 38564013.66,
+      "end_date": "2022-03-31"
+    },
+    "140D0426C0004": {
+      "status": "Active",
+      "award_amount": 22212836.31,
+      "end_date": "2027-11-22"
+    },
+    "47QFPA21F0045": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 21559552.26,
+      "end_date": "2026-06-30"
+    },
+    "47QFPA26F0006": {
+      "status": "Active",
+      "award_amount": 20137228.21,
+      "end_date": "2027-03-31"
+    },
+    "47QFLA25F0087": {
+      "status": "Active",
+      "award_amount": 12435200.01,
+      "end_date": "2027-09-29"
+    },
+    "47QFCA26F0034": {
+      "status": "Active",
+      "award_amount": 6862746.0,
+      "end_date": "2027-09-29"
+    },
+    "47QFLA26F0010": {
+      "status": "Active",
+      "award_amount": 6827200.25,
+      "end_date": "2027-01-29"
+    },
+    "47QFRA25F0006": {
+      "status": "Active",
+      "award_amount": 5104214.08,
+      "end_date": "2027-11-14"
+    },
+    "47QFPA23F0055": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 4749959.31,
+      "end_date": "2026-03-31"
+    },
+    "47QFLA22F0258": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3107042.42,
+      "end_date": "2026-09-29"
+    },
+    "47QFLA23F0226": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 3095144.49,
+      "end_date": "2026-09-29"
+    },
+    "47QACA26F0450": {
+      "status": "Active",
+      "award_amount": 2125539.43,
+      "end_date": "2027-09-27"
+    },
+    "47QFPA22F0093": {
+      "status": "Expired/Closeout Mod",
+      "award_amount": 2001648.0,
+      "end_date": "2026-01-31"
+    },
+    "47QFCA26F0039": {
+      "status": "Active",
+      "award_amount": 1000050.0,
+      "end_date": "2027-09-29"
+    }
+  },
+  "subaward_keys": [
+    "N0002426C4411::13SEA237382-SAMPSON",
+    "47QFCA22F0039::P000040002",
+    "47QFSA25F0011::I26-20242-SHP-TO1",
+    "N6274224F0224::26S35045",
+    "47QFSA25F0011::I26-20242-KTS-TO1",
+    "N6274225F0310::149002398",
+    "N6247822F4464::1000100080826",
+    "N6247826F0095::0006327",
+    "N6247820F4029::1000100050368",
+    "W52P1J19F0398::MI-16267",
+    "N6274224F0180::1000300002577",
+    "W9128A23F0023::1000100092757",
+    "47QFPA26F0006::P010390577-0",
+    "N6247820F4029::1000100050366",
+    "47QFPA26F0006::P010387141-0",
+    "W9128A23F0023::1000100092752",
+    "W52P1J19F0398::MI-14917"
+  ],
+  "sam_ids": [
+    "e4f2bdc21bab431d8dddd03dc4c01ccf",
+    "acbda2e3114540779f082511393f7e07",
+    "9a2ff2d7b27140cb805dc1481aad58ca",
+    "812aa3b35bf740b0be1ab6c49ce02874",
+    "e8d10433106145dc80de0ed92597563d",
+    "ba40d50ffedc417c930f181c8abd29d1",
+    "43addcf8e83e407abe1e1eae4740ed03",
+    "3a5fe2f20b304889b0f17687c4ada66d",
+    "23e2d91f3748449b9af5a76d93214dc0",
+    "04f5890dafc541c1a9603d70a94262ad",
+    "d6e9698d28ac41e780e5390faf2cdcb3",
+    "8b3e1e1b580c4eb68c5f1f2d54f69712",
+    "13cf2d50d6e640c8825b5044ac367021",
+    "ae089f6c856e4a34b2b9e812479e63e4",
+    "aaee747ecb7a4b1abcb2c8223347e1bb",
+    "8033a263b38a4ab1b7a024eaee75f3cf",
+    "6aea637a1b9a41089d34e394d70c94f0",
+    "5aac7859cea146609931b9a7d099b8f8",
+    "453c225c20d8498393fbc0c676bbf30a",
+    "30441fe1f9c344a68f8bdbe5d59a9002",
+    "2d502cbbfc1d473c90ab902ab5f06a23",
+    "d62fd425f09d4f9b9833e25e0d7dfbf0",
+    "a67b085ef1d64513a0ddf80426b1dda6",
+    "8f42817f18b540b5845ca7184eb4a737",
+    "7ac9a28eebd2436d8fd94acf11815acf",
+    "6ffc6cf546b549669c0eb2b2fd1a8a20",
+    "1dc8f9f64cbc46dc9779da90810a5461",
+    "0905a94d999c4af2b0c09a07813750d9",
+    "033eaaa00647400494fb54f912d47e42",
+    "fa9dce67ee4b49c6acc7ae6849e7e95d",
+    "b4c172fa4e72485381f5dcfa3de5a93d",
+    "4a4ccd7a233b45c58b2544a47fe40cb8",
+    "f21fad56c4b0474eafcfd4c539d935bb",
+    "99d38fd464024370a3aa9272108a3a18",
+    "8acd8a9b026f40e6901f586f4ed6a554",
+    "202ce6caf0d848939e55b4348c7f7195",
+    "1e3e9f340cb5484cb5b0ebd8e0eb2145",
+    "71748db1a0964e9daf4586968bd85a26",
+    "f840f82281444eeeaa0c6d5c59f535d6",
+    "4fbe5fc6f21244d0bce002264b433d08",
+    "23f9de65d8fc4ab2be236b3307de2f7d",
+    "56adfa5f86fe4a65a48dc4e38866872c",
+    "2639354128ef4b3aae7689a07b6e029e",
+    "0772f146a1274d52af648ee6f0d4319d",
+    "b6586e1d0baa49c9b96e8a0dec063214",
+    "8b0e0859787f4343ae18301be3142b20",
+    "2eca0c585c0747cf949597589dc284a1",
+    "d48fb59b4fef473da514ba891ac0d58b",
+    "79e4633480e5425699034db0df4ffc0e",
+    "6cf3c02b4d984e76a7237febe61a35b7",
+    "982444e2ae534c23ac0ab6654da3a5ed",
+    "b2665b8b4aa943d3ae3fcc2e7bd26f05",
+    "ac6ea778bef840589122d595377d6a8f",
+    "c98249fa71954627818f6ec9cbc5db56",
+    "8fb0453f40314290950a01a9a96f482c",
+    "061a7511daa94e3a9bafaa69d4ba327e",
+    "fa829affbe8646be99c9735d83c49303",
+    "dba2430a0c384863848f5e51c42d3713",
+    "234f45238d714d3d8a7bafb45682dfaf",
+    "e04fdfa0a31e400ea37c0b0483ea9ced"
+  ]
+}
