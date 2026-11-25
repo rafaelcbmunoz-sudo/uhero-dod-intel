@@ -129,6 +129,6 @@ python3 scripts/post_to_slack.py             # Post live to Slack
 
 ---
 
-## 📄 License & Attribution
-Maintained by Rafael Munoz for UHERO (University of Hawaiʻi Economic Research Organization).
-Available under the MIT License.
+## 📄 Proprietary Notice & Authorship
+Created and maintained by **Rafael Munoz** for internal use by the **University of Hawaiʻi Economic Research Organization (UHERO)**.  
+© 2026 Rafael Munoz / UHERO. All rights reserved. Proprietary — intended exclusively for internal UHERO use; not licensed for public distribution or external reuse.
