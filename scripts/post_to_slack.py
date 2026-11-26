@@ -131,7 +131,7 @@ def build_slack_payload(md: str) -> dict:
             converted = _convert_inline_mrkdwn(stripped)
             blocks.append({
                 "type": "context",
-                "elements": [{"type": "mrkdwn", "text": converted}],
+                "elements": [{"type": "mrkdwn", "text": converted[:2900]}],
             })
             fallback_lines.append(converted)
             continue

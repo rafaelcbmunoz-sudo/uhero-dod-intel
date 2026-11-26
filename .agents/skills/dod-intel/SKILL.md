@@ -26,15 +26,18 @@ This skill prioritizes **quantifiable dollar flows and economic impact** for UHE
 ### Step 1 — Run Dollar-First Data Fetchers & Build Stacked Issue
 
 ```bash
+python3 scripts/fetch_monthly_series.py
 python3 scripts/fetch_usaspending.py
 python3 scripts/fetch_subawards.py
 python3 scripts/fetch_sam_opportunities.py
 python3 scripts/generate_delta_brief.py --mode auto --save-state
 ```
 
-- `data/hawaii_dod_awards.csv`: Primes ≥ $1M tagged by `tier` (`Major ≥$10M` vs. `Mid $1M–$10M`) and `status` (`Active` vs. `Expired/Closeout Mod`).
+- `data/hawaii_dod_monthly_series.csv`: 5+ year monthly HI DoD net obligations, rolling TTM, local-prime share, and 90-day lag-window flag.
+- `data/hawaii_dod_awards.csv`: Primes ≥ $1M tagged by `tier` (`Major ≥$10M` vs. `Mid $1M–$10M`), `status` (`Active` vs. `Expired/Closeout Mod`), `recipient_state`, and `is_local_prime`.
 - `data/hawaii_dod_subawards.csv`: DoD sub-awards ≥ $500K paid to Hawaiʻi-based subcontractors.
 - `data/hawaii_sam_opps.csv`: Active HI DoD opportunities from SAM.gov (`https://sam.gov/opp/{noticeId}/view`).
+- `data/weekly_snapshots.csv`: 1-row-per-week historical summary table upserted on `--save-state`.
 - `data/brief_state.json`: Persistent Issue counter & snapshot so **Issue #1** gives the full baseline and **Issue #2+** stacks cleanly on top of the previous Issue (`vs. Issue #N-1`).
 
 ### Step 2 — Check Firewall-Protected & Local MILCON Sources (Dollar Awards Only)

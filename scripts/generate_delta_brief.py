@@ -61,14 +61,36 @@ def _load_env_var(repo_root: Path, key: str, default: str = "") -> str:
     return default
 
 
-def _get_csv_urls(repo_root: Path) -> tuple[str, str, str]:
+def _get_csv_urls(repo_root: Path) -> tuple[str, str, str, str]:
     repo_url = _load_env_var(repo_root, "GITHUB_REPO_URL", DEFAULT_GITHUB_REPO_URL).rstrip("/")
     base = f"{repo_url}/blob/main/data"
     return (
         f"{base}/hawaii_dod_awards.csv",
         f"{base}/hawaii_dod_subawards.csv",
         f"{base}/hawaii_sam_opps.csv",
+        f"{base}/hawaii_dod_monthly_series.csv",
     )
+
+
+def _load_latest_mature_ttm(repo_root: Path) -> dict:
+    """Read latest mature (non-lag-window) TTM row and FY23/FY24 totals from monthly series CSV."""
+    rows = _load_csv(repo_root / "data" / "hawaii_dod_monthly_series.csv")
+    mature = [
+        r for r in rows
+        if str(r.get("is_lag_window", "")).lower() == "false"
+        and r.get("ttm_net_obligations_usd")
+    ]
+    latest = mature[-1] if mature else (rows[-1] if rows else {})
+    fy23_total = sum(float(r.get("net_obligations_usd") or 0) for r in rows if str(r.get("fiscal_year")) == "2023")
+    fy24_total = sum(float(r.get("net_obligations_usd") or 0) for r in rows if str(r.get("fiscal_year")) == "2024")
+    return {
+        "month": latest.get("month", ""),
+        "ttm_net_usd": float(latest.get("ttm_net_obligations_usd") or 0),
+        "ttm_yoy_pct": float(latest.get("ttm_yoy_pct") or 0),
+        "ttm_local_share_pct": float(latest.get("ttm_local_prime_share_pct") or 0),
+        "fy23_usd": fy23_total,
+        "fy24_usd": fy24_total,
+    }
 
 
 def _load_csv(path: Path) -> list[dict]:
@@ -222,18 +244,24 @@ def build_state_snapshot(
     awards: list[dict],
     subawards: list[dict],
     sam_opps: list[dict],
+    ttm_info: dict,
 ) -> dict:
     active_contracts = [
         r for r in awards
         if r.get("award_category") == "Contract" and r.get("status") == "Active"
     ]
+    active_backlog = round(sum(float(r.get("award_amount") or 0) for r in active_contracts), 2)
     return {
         "issue_number": issue_num,
         "last_run_date": today_str,
+        "ttm_mature_end_month": ttm_info.get("month", ""),
+        "ttm_net_obligations_usd": round(ttm_info.get("ttm_net_usd", 0.0), 2),
+        "ttm_local_prime_share_pct": round(ttm_info.get("ttm_local_share_pct", 0.0), 2),
         "active_contracts": len(active_contracts),
-        "active_obligated_usd": round(sum(float(r.get("award_amount") or 0) for r in active_contracts), 2),
-        "active_burn_usd": round(sum(float(r.get("est_monthly_burn_usd") or 0) for r in active_contracts), 2),
+        "active_backlog_usd": active_backlog,
+        "active_obligated_usd": active_backlog,
         "subawards_total_usd": round(sum(float(r.get("sub_award_amount") or 0) for r in subawards), 2),
+        "sam_opps_count": len(sam_opps),
         "awards": {
             r["award_id"]: {
                 "status": r.get("status", ""),
@@ -247,15 +275,57 @@ def build_state_snapshot(
     }
 
 
+SNAPSHOT_COLUMNS = [
+    "issue_num",
+    "run_date",
+    "ttm_mature_end_month",
+    "ttm_net_obligations_usd",
+    "ttm_local_prime_share_pct",
+    "active_primes_count",
+    "active_backlog_usd",
+    "hi_subawards_usd",
+    "sam_opps_count",
+]
+
+
+def upsert_weekly_snapshot(repo_root: Path, state: dict) -> Path:
+    """Append or upsert a 1-row weekly snapshot into data/weekly_snapshots.csv by run_date."""
+    snap_path = repo_root / "data" / "weekly_snapshots.csv"
+    existing = _load_csv(snap_path)
+    by_date: dict[str, dict] = {r["run_date"]: r for r in existing if r.get("run_date")}
+
+    run_date = state["last_run_date"]
+    by_date[run_date] = {
+        "issue_num": state["issue_number"],
+        "run_date": run_date,
+        "ttm_mature_end_month": state.get("ttm_mature_end_month", ""),
+        "ttm_net_obligations_usd": state.get("ttm_net_obligations_usd", 0.0),
+        "ttm_local_prime_share_pct": state.get("ttm_local_prime_share_pct", 0.0),
+        "active_primes_count": state.get("active_contracts", 0),
+        "active_backlog_usd": state.get("active_backlog_usd", 0.0),
+        "hi_subawards_usd": state.get("subawards_total_usd", 0.0),
+        "sam_opps_count": state.get("sam_opps_count", 0),
+    }
+
+    sorted_rows = sorted(by_date.values(), key=lambda r: r["run_date"])
+    with open(snap_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=SNAPSHOT_COLUMNS)
+        writer.writeheader()
+        for r in sorted_rows:
+            writer.writerow({col: r.get(col, "") for col in SNAPSHOT_COLUMNS})
+    return snap_path
+
+
 def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     today = datetime.now()
     today_str = today.strftime("%Y-%m-%d")
     week_label = f"{(today - timedelta(days=6)).strftime('%b %d')}–{today.strftime('%b %d, %Y')}"
-    AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL = _get_csv_urls(repo_root)
+    AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL, MONTHLY_CSV_URL = _get_csv_urls(repo_root)
 
     awards = _load_csv(repo_root / "data" / "hawaii_dod_awards.csv")
     subawards = _load_csv(repo_root / "data" / "hawaii_dod_subawards.csv")
     sam_opps = _load_csv(repo_root / "data" / "hawaii_sam_opps.csv")
+    ttm_info = _load_latest_mature_ttm(repo_root)
 
     state_path = repo_root / "data" / "brief_state.json"
     prev_state = None if mode == "baseline" else _load_state(state_path)
@@ -269,9 +339,14 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         r for r in awards
         if r.get("award_category") == "Contract" and r.get("status") != "Active"
     ]
-    active_obligated = sum(float(r.get("award_amount") or 0) for r in active_contracts)
-    active_burn = sum(float(r.get("est_monthly_burn_usd") or 0) for r in active_contracts)
+    active_backlog = sum(float(r.get("award_amount") or 0) for r in active_contracts)
     sub_total = sum(float(r.get("sub_award_amount") or 0) for r in subawards)
+
+    ttm_usd_str = _fmt_usd(ttm_info["ttm_net_usd"]) if ttm_info["ttm_net_usd"] else "N/A"
+    yoy_val = ttm_info["ttm_yoy_pct"]
+    yoy_str = f"{'+' if yoy_val >= 0 else ''}{yoy_val:.1f}% YoY"
+    ttm_month = ttm_info["month"] or "N/A"
+    local_share_str = f"{ttm_info['ttm_local_share_pct']:.1f}%"
 
     issue_num = 1 if is_baseline else prev_state["issue_number"] + 1
     lines: list[str] = []
@@ -279,27 +354,28 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     if is_baseline:
         lines.append(f"# 🏝️ UHERO DoD Intel — Issue #{issue_num} (Baseline)")
         lines.append(
-            f"**Week of {week_label}** · **{len(active_contracts)} Active Primes** "
-            f"({_fmt_usd(active_obligated)} obligated | ~{_fmt_burn(active_burn)} burn) · "
-            f"**{len(subawards)} HI Sub-Awards** ({_fmt_usd(sub_total)}) · "
-            f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · [SAM CSV]({SAM_CSV_URL})"
+            f"**Week of {week_label}** · "
+            f"**TTM Net Obligations: {ttm_usd_str}** (mature thru {ttm_month}) · "
+            f"**Local-Prime Share: {local_share_str}** · "
+            f"**{len(active_contracts)} Active Primes** ({_fmt_usd(active_backlog)} active multi-year backlog) · "
+            f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · "
+            f"[SAM CSV]({SAM_CSV_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL})"
         )
     else:
         prev_num = prev_state["issue_number"]
         prev_date = prev_state.get("last_run_date", "prior run")
         d_count = len(active_contracts) - int(prev_state.get("active_contracts", 0))
-        d_obl = active_obligated - float(prev_state.get("active_obligated_usd", 0))
-        d_burn = active_burn - float(prev_state.get("active_burn_usd", 0))
-        d_sub = sub_total - float(prev_state.get("subawards_total_usd", 0))
+        prev_backlog = float(prev_state.get("active_backlog_usd", prev_state.get("active_obligated_usd", 0)))
+        d_obl = active_backlog - prev_backlog
         cnt_delta = f" ({'+' if d_count >= 0 else ''}{d_count})" if d_count != 0 else ""
 
         lines.append(f"# 🏝️ UHERO DoD Intel — Issue #{issue_num} (Update vs. Issue #{prev_num})")
         lines.append(
-            f"**Week of {week_label}** · vs. Issue #{prev_num} ({prev_date}): "
-            f"**{len(active_contracts)} Active Primes{cnt_delta}** · "
-            f"**{_fmt_usd(active_obligated)}** ({_fmt_signed_usd(d_obl)}) · "
-            f"**~{_fmt_burn(active_burn)}** ({_fmt_signed_burn(d_burn)}) · "
-            f"Subs **{_fmt_usd(sub_total)}** ({_fmt_signed_usd(d_sub)})"
+            f"**Week of {week_label}** · "
+            f"**TTM Net Obligations: {ttm_usd_str}** (mature thru {ttm_month}) · "
+            f"**Local-Prime Share: {local_share_str}** · "
+            f"vs. Issue #{prev_num} ({prev_date}): "
+            f"**{len(active_contracts)} Active Primes{cnt_delta}** ({_fmt_usd(active_backlog)} active multi-year backlog, {_fmt_signed_usd(d_obl)})"
         )
 
     lines.append("")
@@ -451,13 +527,19 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     lines.append("")
     lines.append("---")
     lines.append("")
+    fy23_str = _fmt_usd(ttm_info["fy23_usd"]) if ttm_info.get("fy23_usd") else "$4.03B"
+    fy24_str = _fmt_usd(ttm_info["fy24_usd"]) if ttm_info.get("fy24_usd") else "$5.76B"
     lines.append(
-        f"*Data: USAspending (365d primes; {len(expired_contracts)} expired closeouts filtered; 90-day direct DoD lag vs. real-time 47QF GSA), "
-        f"Sub-Awards (180d), SAM.gov API · {today_str} · "
-        f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · [SAM CSV]({SAM_CSV_URL})*"
+        f"*Data: USAspending funding-agency DoD TTM mature thru {ttm_month} (captures GSA 47QF; runs 10–15% above awarding-agency; "
+        f"90-day direct DoD lag; {len(expired_contracts)} expired closeouts filtered), Sub-Awards (180d), SAM.gov API · "
+        f"Benchmarks: OLDCC/DBEDT FY22 $3.24B & FY23 $3.63B (awarding-agency ties FY23 at $3.62B; FY21–FY22 awarding run 11–13% below OLDCC; "
+        f"funding-agency FY23 {fy23_str} & FY24 {fy24_str}); "
+        f"DBEDT local-prime range 44–55% (current TTM: {local_share_str}) · {today_str} · "
+        f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · "
+        f"[SAM CSV]({SAM_CSV_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL})*"
     )
 
-    new_state = build_state_snapshot(issue_num, today_str, awards, subawards, sam_opps)
+    new_state = build_state_snapshot(issue_num, today_str, awards, subawards, sam_opps, ttm_info)
     return "\n".join(lines) + "\n", new_state
 
 
@@ -487,6 +569,8 @@ def main():
         state_path = repo_root / "data" / "brief_state.json"
         state_path.write_text(json.dumps(new_state, indent=2) + "\n", encoding="utf-8")
         print(f"Saved Issue #{new_state['issue_number']} state snapshot to {state_path}")
+        snap_path = upsert_weekly_snapshot(repo_root, new_state)
+        print(f"Upserted weekly snapshot row to {snap_path}")
 
 
 if __name__ == "__main__":

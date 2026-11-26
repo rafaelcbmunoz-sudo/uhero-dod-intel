@@ -30,10 +30,11 @@ API_URL = "https://api.usaspending.gov/api/v2/search/spending_by_award/"
 MIN_AWARD = 1_000_000
 MAJOR_THRESHOLD = 10_000_000
 LOOKBACK_DAYS = 365
-MAX_PAGES = 5
+MAX_PAGES = 10
 
 FIELDS = [
-    "Award ID", "Award Type", "Recipient Name", "Award Amount",
+    "Award ID", "Award Type", "Recipient Name", "Recipient Location",
+    "Place of Performance State Code", "Award Amount",
     "Start Date", "End Date", "Awarding Sub Agency", "Description",
     "generated_internal_id",
 ]
@@ -46,6 +47,9 @@ CSV_COLUMNS = [
     "award_category",
     "award_type",
     "recipient_name",
+    "recipient_state",
+    "is_local_prime",
+    "place_of_performance_state",
     "award_amount",
     "est_monthly_burn_usd",
     "start_date",
@@ -96,6 +100,12 @@ def classify_sector(description: str, recipient: str = "", sub_agency: str = "",
     """Deterministically map a prime award to a concise 2-word sector tag."""
     blob = f"{description} {recipient} {sub_agency}".lower()
     aid = (award_id or "").upper()
+    if any(k in blob for k in (
+        "hawaiian electric", "electric company", "electric utility",
+        "utility service", "power purchase", "kauai island utility",
+        "maui electric", "hawaii gas", "pural water", "aqua engineers",
+    )):
+        return "[Base Ops]"
     if any(k in blob for k in ("sbir", "sttr", "experimentation", "iteams", "maestro", "additive", "3d print", "robotic", "autonomous", "uncrewed", "unmanned")):
         return "[R&D/Tech]"
     if any(k in blob for k in ("ship", "drydock", "dry dock", "pacflt", "score modular", "vessel", "hull", "maritime", "naval shipyard")) or aid.startswith("N32253"):
@@ -167,6 +177,10 @@ def _fetch_group(codes: list[str], category_label: str) -> list[dict]:
             rec_clean = r.get("Recipient Name", "")
             sub_ag = r.get("Awarding Sub Agency", "")
             aid_val = r.get("Award ID", "")
+            rec_loc = r.get("Recipient Location") or {}
+            rec_state = (rec_loc.get("state_code") or rec_loc.get("location_country_code") or "").strip()
+            is_local = rec_state == "HI"
+            pop_state = (r.get("Place of Performance State Code") or "HI").strip()
             sector = classify_sector(desc_clean, rec_clean, sub_ag, aid_val)
             burn = compute_monthly_burn(category_label, status, award_amount, start_date, end_date)
 
@@ -178,6 +192,9 @@ def _fetch_group(codes: list[str], category_label: str) -> list[dict]:
                 "award_category": category_label,
                 "award_type": r.get("Award Type", category_label),
                 "recipient_name": rec_clean,
+                "recipient_state": rec_state,
+                "is_local_prime": is_local,
+                "place_of_performance_state": pop_state,
                 "award_amount": award_amount,
                 "est_monthly_burn_usd": burn,
                 "start_date": start_date,
@@ -235,6 +252,10 @@ def main():
             old_row.get("awarding_sub_agency", ""),
             aid,
         )
+        if not old_row.get("place_of_performance_state"):
+            old_row["place_of_performance_state"] = "HI"
+        if old_row.get("is_local_prime") in ("", None):
+            old_row["is_local_prime"] = old_row.get("recipient_state") == "HI"
         if not old_row.get("first_observed"):
             old_row["first_observed"] = old_row.get("start_date") or today_str
         old_row["last_observed"] = today_str
