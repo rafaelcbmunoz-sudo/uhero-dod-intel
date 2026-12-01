@@ -26,12 +26,10 @@ This skill prioritizes **quantifiable dollar flows and economic impact** for UHE
 ### Step 1 — Run Dollar-First Data Fetchers & Build Stacked Issue
 
 ```bash
-python3 scripts/fetch_monthly_series.py
-python3 scripts/fetch_usaspending.py
-python3 scripts/fetch_subawards.py
-python3 scripts/fetch_sam_opportunities.py
-python3 scripts/generate_delta_brief.py --mode auto --save-state
+python3 scripts/run_pipeline.py
 ```
+
+*(Runs `fetch_monthly_series.py`, `fetch_usaspending.py`, `fetch_subawards.py`, and `fetch_sam_opportunities.py` concurrently, then runs `generate_delta_brief.py --mode auto --save-state`. Individual scripts can still be run standalone.)*
 
 - `data/hawaii_dod_monthly_series.csv`: 5+ year monthly HI DoD net obligations, rolling TTM, local-prime share, and 90-day lag-window flag.
 - `data/hawaii_dod_awards.csv`: Primes ≥ $1M tagged by `tier` (`Major ≥$10M` vs. `Mid $1M–$10M`), `status` (`Active` vs. `Expired/Closeout Mod`), `recipient_state`, and `is_local_prime`.

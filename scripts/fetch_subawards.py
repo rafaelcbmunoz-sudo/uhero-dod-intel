@@ -7,22 +7,18 @@ or local DoD primes to Hawaiʻi companies (recipient_locations = HI).
 Deduplicates by (prime_award_id, sub_award_id) into data/hawaii_dod_subawards.csv.
 """
 
-import csv
-import json
-import ssl
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.request import Request, urlopen
 
 try:
-    import certifi
-    SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+    from scripts.common import atomic_write_csv, http_json_request, load_csv_dict
 except ImportError:
-    SSL_CTX = ssl.create_default_context()
+    from common import atomic_write_csv, http_json_request, load_csv_dict
 
 API_URL = "https://api.usaspending.gov/api/v2/search/spending_by_award/"
 MIN_SUBAWARD = 500_000
 LOOKBACK_DAYS = 180
+MAX_PAGES = 10
 
 CSV_COLUMNS = [
     "subaward_key",
@@ -44,8 +40,8 @@ def fetch_subawards(today_str: str) -> list[dict]:
     rows: list[dict] = []
     page = 1
 
-    while page <= 5:
-        payload = json.dumps({
+    while page <= MAX_PAGES:
+        payload = {
             "subawards": True,
             "filters": {
                 "time_period": [{"start_date": cutoff, "end_date": today_str}],
@@ -66,11 +62,9 @@ def fetch_subawards(today_str: str) -> list[dict]:
             "limit": 100,
             "sort": "Sub-Award Amount",
             "order": "desc",
-        }).encode("utf-8")
+        }
 
-        req = Request(API_URL, data=payload, headers={"Content-Type": "application/json"})
-        with urlopen(req, timeout=30, context=SSL_CTX) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        _, data = http_json_request(API_URL, method="POST", payload=payload, timeout=30)
 
         results = data.get("results", [])
         if not results:
@@ -108,18 +102,6 @@ def fetch_subawards(today_str: str) -> list[dict]:
     return rows
 
 
-def load_existing(csv_path: Path) -> dict[str, dict]:
-    records: dict[str, dict] = {}
-    if not csv_path.exists():
-        return records
-    with open(csv_path, "r", newline="", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            k = (row.get("subaward_key") or "").strip()
-            if k:
-                records[k] = row
-    return records
-
-
 def main():
     repo_root = Path(__file__).resolve().parent.parent
     out_dir = repo_root / "data"
@@ -128,7 +110,7 @@ def main():
     today_str = datetime.now().strftime("%Y-%m-%d")
 
     fetched = fetch_subawards(today_str)
-    merged = load_existing(out_path)
+    merged = load_csv_dict(out_path, "subaward_key")
 
     newly_added = 0
     updated_existing = 0
@@ -149,11 +131,7 @@ def main():
         key=lambda r: -float(r.get("sub_award_amount") or 0),
     )
 
-    with open(out_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
-        writer.writeheader()
-        for r in final_rows:
-            writer.writerow({col: r.get(col, "") for col in CSV_COLUMNS})
+    atomic_write_csv(out_path, CSV_COLUMNS, final_rows)
 
     total_usd = sum(float(r.get("sub_award_amount") or 0) for r in final_rows)
     print(f"Total HI DoD sub-awards (≥ ${MIN_SUBAWARD:,}): {len(final_rows)} (${total_usd/1e6:.2f}M)")

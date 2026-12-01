@@ -8,25 +8,21 @@ within the free 10 req/day basic quota, filters for DEPT OF DEFENSE, and appends
 deduplicates by notice_id into data/hawaii_sam_opps.csv.
 """
 
-import csv
-import json
-import os
-import ssl
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
 try:
-    import certifi
-    SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+    from scripts.common import atomic_write_csv, http_json_request, load_csv_dict, load_env_var
 except ImportError:
-    SSL_CTX = ssl.create_default_context()
+    from common import atomic_write_csv, http_json_request, load_csv_dict, load_env_var
 
 API_URL = "https://api.sam.gov/opportunities/v2/search"
 LOOKBACK_DAYS = 30
+PAGE_LIMIT = 100
+MAX_PAGES = 10
 
 CSV_COLUMNS = [
     "notice_id",
@@ -47,19 +43,7 @@ CSV_COLUMNS = [
 
 def load_sam_api_key(repo_root: Path) -> str:
     """Load SAM_API_KEY from environment or local .env file."""
-    key = os.environ.get("SAM_API_KEY", "").strip()
-    if key:
-        return key
-    env_path = repo_root / ".env"
-    if env_path.exists():
-        for line in env_path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = line.split("=", 1)
-            if k.strip() == "SAM_API_KEY":
-                return v.strip().strip('"').strip("'")
-    return ""
+    return load_env_var(repo_root, "SAM_API_KEY")
 
 
 def _shorten_agency(full_path: str) -> str:
@@ -73,61 +57,75 @@ def _shorten_agency(full_path: str) -> str:
 
 
 def fetch_sam_opportunities(api_key: str) -> list[dict]:
-    """Fetch Hawaiʻi DoD opportunities in a single API call."""
+    """Fetch Hawaiʻi DoD opportunities with pagination and X-Api-Key header auth."""
     today = datetime.now()
     today_str = today.strftime("%Y-%m-%d")
-    params = urlencode({
-        "api_key": api_key,
-        "postedFrom": (today - timedelta(days=LOOKBACK_DAYS)).strftime("%m/%d/%Y"),
-        "postedTo": today.strftime("%m/%d/%Y"),
-        "state": "HI",
-        "limit": 100,
-    })
-    url = f"{API_URL}?{params}"
-    req = Request(url, headers={"User-Agent": "uhero-dod-intel/0.2"})
-    with urlopen(req, timeout=30, context=SSL_CTX) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    posted_from = (today - timedelta(days=LOOKBACK_DAYS)).strftime("%m/%d/%Y")
+    posted_to = today.strftime("%m/%d/%Y")
 
     rows: list[dict] = []
-    for o in data.get("opportunitiesData", []):
-        parent = (o.get("fullParentPathName") or "").upper()
-        if "DEPT OF DEFENSE" not in parent:
-            continue
-        notice_id = (o.get("noticeId") or "").strip()
-        if not notice_id:
-            continue
-        award_info = o.get("award") or {}
-        award_amt = award_info.get("amount") if isinstance(award_info, dict) else ""
-        # Canonical public link (not workspace link)
-        sam_url = f"https://sam.gov/opp/{notice_id}/view"
-        rows.append({
-            "notice_id": notice_id,
-            "solicitation_number": (o.get("solicitationNumber") or "").strip(),
-            "notice_type": (o.get("type") or "").strip(),
-            "title": " ".join((o.get("title") or "").split()),
-            "agency": _shorten_agency(o.get("fullParentPathName") or ""),
-            "naics_code": str(o.get("naicsCode") or "").strip(),
-            "set_aside": (o.get("typeOfSetAside") or "").strip(),
-            "award_amount": str(award_amt or "").strip(),
-            "posted_date": str(o.get("postedDate") or "")[:10],
-            "response_deadline": str(o.get("responseDeadLine") or "")[:10],
-            "sam_url": sam_url,
-            "first_observed": today_str,
-            "last_observed": today_str,
+    seen_ids: set[str] = set()
+    offset = 0
+
+    for page_idx in range(MAX_PAGES):
+        params = urlencode({
+            "postedFrom": posted_from,
+            "postedTo": posted_to,
+            "state": "HI",
+            "limit": PAGE_LIMIT,
+            "offset": offset,
         })
+        url = f"{API_URL}?{params}"
+        _, data = http_json_request(
+            url,
+            method="GET",
+            headers={"X-Api-Key": api_key, "User-Agent": "uhero-dod-intel/0.3"},
+            timeout=30,
+        )
+
+        opps = data.get("opportunitiesData", [])
+        if not opps:
+            break
+
+        for o in opps:
+            parent = (o.get("fullParentPathName") or "").upper()
+            if "DEPT OF DEFENSE" not in parent:
+                continue
+            notice_id = (o.get("noticeId") or "").strip()
+            if not notice_id or notice_id in seen_ids:
+                continue
+            seen_ids.add(notice_id)
+            award_info = o.get("award") or {}
+            award_amt = award_info.get("amount") if isinstance(award_info, dict) else ""
+            # Canonical public link (not workspace link)
+            sam_url = f"https://sam.gov/opp/{notice_id}/view"
+            rows.append({
+                "notice_id": notice_id,
+                "solicitation_number": (o.get("solicitationNumber") or "").strip(),
+                "notice_type": (o.get("type") or "").strip(),
+                "title": " ".join((o.get("title") or "").split()),
+                "agency": _shorten_agency(o.get("fullParentPathName") or ""),
+                "naics_code": str(o.get("naicsCode") or "").strip(),
+                "set_aside": (o.get("typeOfSetAside") or "").strip(),
+                "award_amount": str(award_amt or "").strip(),
+                "posted_date": str(o.get("postedDate") or "")[:10],
+                "response_deadline": str(o.get("responseDeadLine") or "")[:10],
+                "sam_url": sam_url,
+                "first_observed": today_str,
+                "last_observed": today_str,
+            })
+
+        total_records = int(data.get("totalRecords") or 0)
+        offset += len(opps)
+        if offset >= total_records or len(opps) < PAGE_LIMIT:
+            break
+        if page_idx == MAX_PAGES - 1:
+            print(
+                f"Warning: SAM.gov reached MAX_PAGES ({MAX_PAGES}); {total_records - offset} records may remain.",
+                file=sys.stderr,
+            )
+
     return rows
-
-
-def load_existing(csv_path: Path) -> dict[str, dict]:
-    records: dict[str, dict] = {}
-    if not csv_path.exists():
-        return records
-    with open(csv_path, "r", newline="", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            nid = (row.get("notice_id") or "").strip()
-            if nid:
-                records[nid] = row
-    return records
 
 
 def main():
@@ -148,7 +146,7 @@ def main():
         print(f"SAM.gov API error ({e.code}): {e.read().decode('utf-8', errors='replace')[:300]}", file=sys.stderr)
         sys.exit(1)
 
-    merged = load_existing(out_path)
+    merged = load_csv_dict(out_path, "notice_id")
     newly_added = 0
     updated_existing = 0
 
@@ -169,11 +167,7 @@ def main():
         reverse=True,
     )
 
-    with open(out_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
-        writer.writeheader()
-        for r in final_rows:
-            writer.writerow({col: r.get(col, "") for col in CSV_COLUMNS})
+    atomic_write_csv(out_path, CSV_COLUMNS, final_rows)
 
     print(f"Total DoD HI SAM opportunities: {len(final_rows)}")
     print(f"Change detection: {newly_added} new notices added, {updated_existing} existing notices updated")

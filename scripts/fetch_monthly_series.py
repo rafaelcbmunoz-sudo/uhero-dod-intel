@@ -12,18 +12,14 @@ Outputs:
   Terminal Reconciliation & Sanity Check Table (FY2021–FY2026 vs. OLDCC/DBEDT benchmarks)
 """
 
-import csv
-import json
-import ssl
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-from urllib.request import Request, urlopen
 
 try:
-    import certifi
-    SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+    from scripts.common import atomic_write_csv, http_json_request
 except ImportError:
-    SSL_CTX = ssl.create_default_context()
+    from common import atomic_write_csv, http_json_request
 
 API_URL = "https://api.usaspending.gov/api/v2/search/spending_over_time/"
 START_DATE = "2020-10-01"
@@ -92,10 +88,12 @@ def query_spending_over_time(
     if local_recipient_only:
         filters["recipient_locations"] = [{"country": "USA", "state": "HI"}]
 
-    payload = json.dumps({"group": "month", "filters": filters}).encode("utf-8")
-    req = Request(API_URL, data=payload, headers={"Content-Type": "application/json"})
-    with urlopen(req, timeout=45, context=SSL_CTX) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    _, data = http_json_request(
+        API_URL,
+        method="POST",
+        payload={"group": "month", "filters": filters},
+        timeout=45,
+    )
 
     series: dict[str, tuple[int, float]] = {}
     for row in data.get("results", []):
@@ -200,9 +198,13 @@ def print_reconciliation_table(
         "FY23 ($3.62B vs. $3.63B) and runs 11–13% below OLDCC in FY21–FY22."
     )
 
+    if not rows:
+        print("No monthly rows to summarize.")
+        return
+
     mature_rows = [r for r in rows if not r["is_lag_window"] and r["ttm_net_obligations_usd"] != ""]
     raw_latest = rows[-1]
-    mature_latest = mature_rows[-1]
+    mature_latest = mature_rows[-1] if mature_rows else raw_latest
 
     m_share = float(mature_latest["ttm_local_prime_share_pct"])
     in_dbedt = 44.0 <= m_share <= 55.0
@@ -234,17 +236,16 @@ def main():
     end_ym = today.strftime("%Y-%m")
 
     print(f"Querying USAspending spending_over_time ({START_DATE} to {today_str})...")
-    funding_series = query_spending_over_time("funding", today_str, local_recipient_only=False)
-    local_series = query_spending_over_time("funding", today_str, local_recipient_only=True)
-    awarding_series = query_spending_over_time("awarding", today_str, local_recipient_only=False)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_funding = pool.submit(query_spending_over_time, "funding", today_str, False)
+        f_local = pool.submit(query_spending_over_time, "funding", today_str, True)
+        f_awarding = pool.submit(query_spending_over_time, "awarding", today_str, False)
+        funding_series = f_funding.result()
+        local_series = f_local.result()
+        awarding_series = f_awarding.result()
 
     rows = build_monthly_rows(funding_series, local_series, end_ym)
-
-    with open(out_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
-        writer.writeheader()
-        for r in rows:
-            writer.writerow({col: r.get(col, "") for col in CSV_COLUMNS})
+    atomic_write_csv(out_path, CSV_COLUMNS, rows)
 
     print_reconciliation_table(rows, awarding_series)
     print(f"Saved {len(rows)} monthly rows to {out_path}")

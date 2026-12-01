@@ -13,12 +13,31 @@ data/brief_state.json from the previous Issue, flagging only changes.
 import argparse
 import csv
 import json
-import os
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
+try:
+    from scripts.common import (
+        atomic_write_csv,
+        atomic_write_text,
+        award_dedup_key,
+        load_csv_rows,
+        load_env_var,
+        sanitize_slack_text,
+    )
+except ImportError:
+    from common import (
+        atomic_write_csv,
+        atomic_write_text,
+        award_dedup_key,
+        load_csv_rows,
+        load_env_var,
+        sanitize_slack_text,
+    )
+
 DEFAULT_GITHUB_REPO_URL = "https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel"
+MAX_DELTA_AWARDS = 15
 
 HIGH_SIGNAL_KEYWORDS = (
     "macc", "milcon", "dry dock", "drydock", "waterfront", "munitions",
@@ -45,24 +64,8 @@ STRICT_ADV_MFG_KEYWORDS = (
 )
 
 
-def _load_env_var(repo_root: Path, key: str, default: str = "") -> str:
-    val = os.environ.get(key, "").strip()
-    if val:
-        return val
-    env_path = repo_root / ".env"
-    if env_path.exists():
-        for line in env_path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = line.split("=", 1)
-            if k.strip() == key:
-                return v.strip().strip('"').strip("'")
-    return default
-
-
 def _get_csv_urls(repo_root: Path) -> tuple[str, str, str, str]:
-    repo_url = _load_env_var(repo_root, "GITHUB_REPO_URL", DEFAULT_GITHUB_REPO_URL).rstrip("/")
+    repo_url = load_env_var(repo_root, "GITHUB_REPO_URL", DEFAULT_GITHUB_REPO_URL).rstrip("/")
     base = f"{repo_url}/blob/main/data"
     return (
         f"{base}/hawaii_dod_awards.csv",
@@ -72,9 +75,21 @@ def _get_csv_urls(repo_root: Path) -> tuple[str, str, str, str]:
     )
 
 
+def _load_manual_awards(repo_root: Path) -> list[dict]:
+    """Load optional verified past-7-day awards from data/manual_awards.json."""
+    manual_path = repo_root / "data" / "manual_awards.json"
+    if not manual_path.exists():
+        return []
+    try:
+        data = json.loads(manual_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
 def _load_latest_mature_ttm(repo_root: Path) -> dict:
     """Read latest mature (non-lag-window) TTM row and FY23/FY24 totals from monthly series CSV."""
-    rows = _load_csv(repo_root / "data" / "hawaii_dod_monthly_series.csv")
+    rows = load_csv_rows(repo_root / "data" / "hawaii_dod_monthly_series.csv")
     mature = [
         r for r in rows
         if str(r.get("is_lag_window", "")).lower() == "false"
@@ -91,13 +106,6 @@ def _load_latest_mature_ttm(repo_root: Path) -> dict:
         "fy23_usd": fy23_total,
         "fy24_usd": fy24_total,
     }
-
-
-def _load_csv(path: Path) -> list[dict]:
-    if not path.exists():
-        return []
-    with open(path, "r", newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
 
 
 def _load_state(path: Path) -> dict | None:
@@ -238,6 +246,16 @@ def _sam_signal_score(row: dict) -> tuple[int, str]:
     return (score, row.get("posted_date") or "")
 
 
+def _manual_award_key(item: dict) -> str:
+    """Return a stable dedup key for a manual OSINT award entry."""
+    aid = str(item.get("award_id") or "").strip()
+    if aid:
+        return aid
+    rec = str(item.get("recipient") or "").strip()
+    amt = str(item.get("amount_usd") or "").strip()
+    return f"{rec}::{amt}" if rec else ""
+
+
 def build_state_snapshot(
     issue_num: int,
     today_str: str,
@@ -245,12 +263,22 @@ def build_state_snapshot(
     subawards: list[dict],
     sam_opps: list[dict],
     ttm_info: dict,
+    manual_award_ids: list[str] | None = None,
 ) -> dict:
     active_contracts = [
         r for r in awards
         if r.get("award_category") == "Contract" and r.get("status") == "Active"
     ]
     active_backlog = round(sum(float(r.get("award_amount") or 0) for r in active_contracts), 2)
+    awards_state: dict[str, dict] = {}
+    for r in awards:
+        key = award_dedup_key(r)
+        if key:
+            awards_state[key] = {
+                "status": r.get("status", ""),
+                "award_amount": float(r.get("award_amount") or 0),
+                "end_date": r.get("end_date", ""),
+            }
     return {
         "issue_number": issue_num,
         "last_run_date": today_str,
@@ -262,16 +290,10 @@ def build_state_snapshot(
         "active_obligated_usd": active_backlog,
         "subawards_total_usd": round(sum(float(r.get("sub_award_amount") or 0) for r in subawards), 2),
         "sam_opps_count": len(sam_opps),
-        "awards": {
-            r["award_id"]: {
-                "status": r.get("status", ""),
-                "award_amount": float(r.get("award_amount") or 0),
-                "end_date": r.get("end_date", ""),
-            }
-            for r in awards if r.get("award_id")
-        },
+        "awards": awards_state,
         "subaward_keys": [r["subaward_key"] for r in subawards if r.get("subaward_key")],
         "sam_ids": [r["notice_id"] for r in sam_opps if r.get("notice_id")],
+        "manual_award_ids": sorted(set(manual_award_ids or [])),
     }
 
 
@@ -291,7 +313,7 @@ SNAPSHOT_COLUMNS = [
 def upsert_weekly_snapshot(repo_root: Path, state: dict) -> Path:
     """Append or upsert a 1-row weekly snapshot into data/weekly_snapshots.csv by run_date."""
     snap_path = repo_root / "data" / "weekly_snapshots.csv"
-    existing = _load_csv(snap_path)
+    existing = load_csv_rows(snap_path)
     by_date: dict[str, dict] = {r["run_date"]: r for r in existing if r.get("run_date")}
 
     run_date = state["last_run_date"]
@@ -308,11 +330,7 @@ def upsert_weekly_snapshot(repo_root: Path, state: dict) -> Path:
     }
 
     sorted_rows = sorted(by_date.values(), key=lambda r: r["run_date"])
-    with open(snap_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=SNAPSHOT_COLUMNS)
-        writer.writeheader()
-        for r in sorted_rows:
-            writer.writerow({col: r.get(col, "") for col in SNAPSHOT_COLUMNS})
+    atomic_write_csv(snap_path, SNAPSHOT_COLUMNS, sorted_rows)
     return snap_path
 
 
@@ -322,9 +340,9 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     week_label = f"{(today - timedelta(days=6)).strftime('%b %d')}–{today.strftime('%b %d, %Y')}"
     AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL, MONTHLY_CSV_URL = _get_csv_urls(repo_root)
 
-    awards = _load_csv(repo_root / "data" / "hawaii_dod_awards.csv")
-    subawards = _load_csv(repo_root / "data" / "hawaii_dod_subawards.csv")
-    sam_opps = _load_csv(repo_root / "data" / "hawaii_sam_opps.csv")
+    awards = load_csv_rows(repo_root / "data" / "hawaii_dod_awards.csv")
+    subawards = load_csv_rows(repo_root / "data" / "hawaii_dod_subawards.csv")
+    sam_opps = load_csv_rows(repo_root / "data" / "hawaii_sam_opps.csv")
     ttm_info = _load_latest_mature_ttm(repo_root)
 
     state_path = repo_root / "data" / "brief_state.json"
@@ -382,6 +400,9 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     lines.append("---")
     lines.append("")
 
+    known_manual_ids = set(prev_state.get("manual_award_ids", [])) if prev_state else set()
+    reported_manual_ids = set(known_manual_ids)
+
     # Section 1: Prime DoD Awards (>= $1M)
     if is_baseline:
         lines.append("### 1. Active DoD Prime Contracts (≥ $1M)")
@@ -418,6 +439,7 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         award_deltas: list[str] = []
         for r in awards:
             aid = r.get("award_id", "")
+            dedup_key = award_dedup_key(r)
             rec = _clean_company(r.get("recipient_name", ""))
             tag = r.get("sector_tag") or "[Base Ops]"
             amt = float(r.get("award_amount") or 0)
@@ -426,14 +448,15 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
             url = r.get("usaspending_url", "")
             tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""), include_milcon=False)
 
-            if aid not in prev_awards:
+            # Support both award_dedup_key and legacy Issue #3 award_id keys
+            old = prev_awards.get(dedup_key) or prev_awards.get(aid)
+            if old is None:
                 if r.get("status") == "Active" or r.get("award_category") == "IDV":
                     burn_part = f" ({burn})" if burn else f" ({r.get('award_category', 'Award')})"
                     award_deltas.append(
                         f"* 🆕 **{rec}** {tag} — {_fmt_usd(amt)}{burn_part} · {pop} · [USAspending]({url}){tech}"
                     )
             else:
-                old = prev_awards[aid]
                 old_amt = float(old.get("award_amount") or 0)
                 old_status = old.get("status", "")
                 new_status = r.get("status", "")
@@ -447,8 +470,29 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
                         f"* 📈 **{rec}** {tag} — Modified ({diff_m} → {_fmt_usd(amt)}, {pop}) · [USAspending]({url}){tech}"
                     )
 
+        manual_awards = _load_manual_awards(repo_root)
+        for m in manual_awards:
+            m_key = _manual_award_key(m)
+            if m_key and m_key in known_manual_ids:
+                continue
+            if m_key:
+                reported_manual_ids.add(m_key)
+            rec = sanitize_slack_text(str(m.get("recipient") or ""))
+            amt_str = _fmt_usd(m.get("amount_usd", ""))
+            aid = sanitize_slack_text(str(m.get("award_id") or ""))
+            desc = sanitize_slack_text(str(m.get("summary") or ""))
+            url = str(m.get("url") or "").strip()
+            src_label = sanitize_slack_text(str(m.get("source_label") or "DoD"))
+            link_part = f" · [{src_label}]({url})" if url.startswith("https://") else ""
+            id_part = f" (`{aid}`)" if aid else ""
+            award_deltas.append(f"* 🆕 **{rec}**{id_part} — {amt_str} · {desc}{link_part}")
+
         if award_deltas:
-            lines.extend(award_deltas)
+            lines.extend(award_deltas[:MAX_DELTA_AWARDS])
+            if len(award_deltas) > MAX_DELTA_AWARDS:
+                lines.append(
+                    f"* _Plus {len(award_deltas) - MAX_DELTA_AWARDS} more prime changes in_ [Primes CSV]({AWARDS_CSV_URL})"
+                )
         else:
             lines.append(f"* No new ≥ $1M awards, modifications, or expirations since Issue #{prev_num} ({prev_date}).")
 
@@ -539,7 +583,15 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         f"[SAM CSV]({SAM_CSV_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL})*"
     )
 
-    new_state = build_state_snapshot(issue_num, today_str, awards, subawards, sam_opps, ttm_info)
+    new_state = build_state_snapshot(
+        issue_num,
+        today_str,
+        awards,
+        subawards,
+        sam_opps,
+        ttm_info,
+        manual_award_ids=sorted(reported_manual_ids),
+    )
     return "\n".join(lines) + "\n", new_state
 
 
@@ -561,13 +613,12 @@ def main():
 
     brief_md, new_state = build_brief(repo_root, mode=args.mode)
     out_path = Path(args.out)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(brief_md, encoding="utf-8")
+    atomic_write_text(out_path, brief_md)
     print(f"Generated Issue #{new_state['issue_number']} brief at {out_path}")
 
     if args.save_state:
         state_path = repo_root / "data" / "brief_state.json"
-        state_path.write_text(json.dumps(new_state, indent=2) + "\n", encoding="utf-8")
+        atomic_write_text(state_path, json.dumps(new_state, indent=2) + "\n")
         print(f"Saved Issue #{new_state['issue_number']} state snapshot to {state_path}")
         snap_path = upsert_weekly_snapshot(repo_root, new_state)
         print(f"Upserted weekly snapshot row to {snap_path}")
