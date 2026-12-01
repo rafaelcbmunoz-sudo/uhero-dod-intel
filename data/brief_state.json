@@ -1,6 +1,6 @@
 {
-  "issue_number": 1,
-  "last_run_date": "2026-11-24",
+  "issue_number": 3,
+  "last_run_date": "2026-11-30",
   "ttm_mature_end_month": "2026-08",
   "ttm_net_obligations_usd": 3669622560.8,
   "ttm_local_prime_share_pct": 48.28,
@@ -8,7 +8,7 @@
   "active_backlog_usd": 9406489358.32,
   "active_obligated_usd": 9406489358.32,
   "subawards_total_usd": 22792456.72,
-  "sam_opps_count": 61,
+  "sam_opps_count": 69,
   "awards": {
     "N6274223F4007": {
       "status": "Active",
@@ -3791,8 +3791,16 @@
     "W52P1J19F0398::MI-14917"
   ],
   "sam_ids": [
+    "f8ebb031a775427095b791832342f79b",
+    "f22dbb69e8174d7ab2fb960097069323",
+    "bde43dbeae0f41aabbe52372f69be082",
+    "b52a73f50b9542969993f8befbfb2a03",
+    "a4333c36bbbb4771803e4d8fdb5aa2a7",
+    "a0e8b10db274421fa3d76df08dfc7b19",
+    "091908bbc9e641f2949007046d2ae7ac",
     "e4f2bdc21bab431d8dddd03dc4c01ccf",
     "d9bb6102e23b4043848b17c63f856f0d",
+    "c4b889da0da04b079000bf300a9dc0dc",
     "acbda2e3114540779f082511393f7e07",
     "9a2ff2d7b27140cb805dc1481aad58ca",
     "812aa3b35bf740b0be1ab6c49ce02874",
