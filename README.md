@@ -32,12 +32,16 @@ uhero-dod-intel/
 ├── skills/
 │   └── dod-intel -> ../.agents/skills/dod-intel  # Symlink for Claude Code skill discovery
 ├── scripts/
+│   ├── common.py                      # Shared HTTPS, retry/backoff, atomic I/O & Slack sanitization
+│   ├── run_pipeline.py                # Concurrent pipeline orchestrator (fetchers -> brief -> Slack)
 │   ├── fetch_monthly_series.py        # 5+ yr monthly DoD net obligations, TTM & OLDCC/DBEDT check
 │   ├── fetch_usaspending.py             # USAspending.gov prime awards (≥ $1M), burn rate & local-prime flag
 │   ├── fetch_subawards.py               # USAspending.gov HI sub-awards (≥ $500K local retention)
 │   ├── fetch_sam_opportunities.py       # SAM.gov Opportunities v2 API extractor (HI DoD)
 │   ├── generate_delta_brief.py          # Cumulative state-backed Issue #1 / Issue #2+ generator
 │   └── post_to_slack.py                 # Slack Block Kit webhook poster
+├── tests/
+│   └── test_dod_intel.py              # Unit tests for common, fetchers, brief & Slack formatting
 ├── data/
 │   ├── hawaii_dod_monthly_series.csv    # Monthly HI DoD net obligations, TTM & local-prime share
 │   ├── hawaii_dod_awards.csv            # DoD prime awards (≥ $1M) with tier, status & local-prime flag
@@ -123,6 +127,11 @@ cp .env.example .env
 
 ### Run Manually
 ```bash
+# Recommended: run all 4 fetchers concurrently + generate brief + preview Slack JSON
+python3 scripts/run_pipeline.py --dry-run
+python3 scripts/run_pipeline.py --post       # Post live to Slack
+
+# Or run stages individually:
 python3 scripts/fetch_monthly_series.py
 python3 scripts/fetch_usaspending.py
 python3 scripts/fetch_subawards.py

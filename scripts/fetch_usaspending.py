@@ -13,24 +13,32 @@ Features:
 Output: data/hawaii_dod_awards.csv
 """
 
-import csv
-import json
-import ssl
+import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.request import Request, urlopen
+from typing import Any
 
 try:
-    import certifi
-    SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+    from scripts.common import (
+        atomic_write_csv,
+        award_dedup_key,
+        http_json_request,
+        load_csv_rows,
+    )
 except ImportError:
-    SSL_CTX = ssl.create_default_context()
+    from common import (
+        atomic_write_csv,
+        award_dedup_key,
+        http_json_request,
+        load_csv_rows,
+    )
 
 API_URL = "https://api.usaspending.gov/api/v2/search/spending_by_award/"
 MIN_AWARD = 1_000_000
 MAJOR_THRESHOLD = 10_000_000
 LOOKBACK_DAYS = 365
-MAX_PAGES = 10
+MAX_PAGES = 20
 
 FIELDS = [
     "Award ID", "Award Type", "Recipient Name", "Recipient Location",
@@ -151,17 +159,28 @@ def build_payload(award_type_codes: list[str], page: int = 1) -> dict:
     }
 
 
+def load_existing_csv(csv_path: Path) -> dict[str, dict]:
+    """Load existing records keyed by unique award_dedup_key, preserving first_observed."""
+    records: dict[str, dict] = {}
+    for row in load_csv_rows(csv_path):
+        k = award_dedup_key(row)
+        if k:
+            records[k] = row
+    return records
+
+
 def _fetch_group(codes: list[str], category_label: str) -> list[dict]:
     """Page through the API for one award-type group (up to MAX_PAGES)."""
     rows: list[dict] = []
     page = 1
     today_str = datetime.now().strftime("%Y-%m-%d")
     while page <= MAX_PAGES:
-        payload = json.dumps(build_payload(codes, page)).encode()
-        req = Request(API_URL, data=payload,
-                      headers={"Content-Type": "application/json"})
-        with urlopen(req, timeout=30, context=SSL_CTX) as resp:
-            data = json.loads(resp.read())
+        _, data = http_json_request(
+            API_URL,
+            method="POST",
+            payload=build_payload(codes, page),
+            timeout=30,
+        )
         results = data.get("results", [])
         if not results:
             break
@@ -205,24 +224,16 @@ def _fetch_group(codes: list[str], category_label: str) -> list[dict]:
                 "first_observed": today_str,
                 "last_observed": today_str,
             })
-        if not data.get("page_metadata", {}).get("hasNext", False):
+        has_next = bool(data.get("page_metadata", {}).get("hasNext", False))
+        if not has_next:
             break
+        if page == MAX_PAGES:
+            print(
+                f"Warning: {category_label} reached MAX_PAGES ({MAX_PAGES}); results may be truncated.",
+                file=sys.stderr,
+            )
         page += 1
     return rows
-
-
-def load_existing_csv(csv_path: Path) -> dict[str, dict]:
-    """Load existing records keyed by award_id, preserving first_observed."""
-    records = {}
-    if not csv_path.exists():
-        return records
-    with open(csv_path, "r", newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            aid = row.get("award_id", "").strip()
-            if aid:
-                records[aid] = row
-    return records
 
 
 def main():
@@ -231,16 +242,18 @@ def main():
     out_path = out_dir / "hawaii_dod_awards.csv"
     today_str = datetime.now().strftime("%Y-%m-%d")
 
-    contract_awards = _fetch_group(CONTRACT_CODES, "Contract")
-    idv_awards = _fetch_group(IDV_CODES, "IDV")
-    fetched_awards = contract_awards + idv_awards
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_contracts = pool.submit(_fetch_group, CONTRACT_CODES, "Contract")
+        f_idvs = pool.submit(_fetch_group, IDV_CODES, "IDV")
+        fetched_awards = f_contracts.result() + f_idvs.result()
 
     existing_records = load_existing_csv(out_path)
     newly_added = 0
     updated_existing = 0
 
     merged_records: dict[str, dict] = {}
-    for aid, old_row in existing_records.items():
+    for key, old_row in existing_records.items():
+        aid = old_row.get("award_id", "").strip()
         cat = old_row.get("award_category") or old_row.get("award_type") or "Contract"
         old_row["award_category"] = "IDV" if "IDV" in cat else "Contract"
         status = get_status(old_row.get("end_date", ""), today_str)
@@ -262,19 +275,19 @@ def main():
         old_row["est_monthly_burn_usd"] = compute_monthly_burn(
             old_row["award_category"], status, old_row.get("award_amount"), old_row.get("start_date"), old_row.get("end_date")
         )
-        merged_records[aid] = old_row
+        merged_records[key] = old_row
 
     for award in fetched_awards:
-        aid = award["award_id"]
-        if aid in merged_records:
-            award["first_observed"] = merged_records[aid].get("first_observed") or today_str
+        key = award_dedup_key(award)
+        if key in merged_records:
+            award["first_observed"] = merged_records[key].get("first_observed") or today_str
             award["last_observed"] = today_str
-            merged_records[aid] = award
+            merged_records[key] = award
             updated_existing += 1
         else:
             award["first_observed"] = today_str
             award["last_observed"] = today_str
-            merged_records[aid] = award
+            merged_records[key] = award
             newly_added += 1
 
     final_rows = list(merged_records.values())
@@ -285,23 +298,19 @@ def main():
         )
     )
 
-    with open(out_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
-        writer.writeheader()
-        for r in final_rows:
-            writer.writerow({col: r.get(col, "") for col in CSV_COLUMNS})
+    atomic_write_csv(out_path, CSV_COLUMNS, final_rows)
 
     active_contracts = sum(1 for r in final_rows if r.get("award_category") == "Contract" and r.get("status") == "Active")
     expired_contracts = sum(1 for r in final_rows if r.get("award_category") == "Contract" and r.get("status") != "Active")
     total_idvs = sum(1 for r in final_rows if r.get("award_category") == "IDV")
     active_burn_total = sum(float(r["est_monthly_burn_usd"]) for r in final_rows if r.get("est_monthly_burn_usd"))
-    duplicate_count = len(final_rows) - len(set(r.get("award_id") for r in final_rows))
+    duplicate_count = len(final_rows) - len(set(award_dedup_key(r) for r in final_rows))
 
     print(f"Total Contract rows: {len(final_rows)} ({active_contracts} Active, {expired_contracts} Expired/Closeout Mod)")
     print(f"Total IDV rows: {total_idvs}")
     print(f"Active Contract aggregate monthly burn: ${active_burn_total:,.2f} (${active_burn_total/1e6:.2f}M/mo)")
     print(f"Change detection: {newly_added} new rows added, {updated_existing} existing rows updated")
-    print(f"Integrity check: Confirmed {duplicate_count} duplicate award_ids ({len(final_rows)} unique awards)")
+    print(f"Integrity check: Confirmed {duplicate_count} duplicate keys ({len(final_rows)} unique awards)")
 
 
 if __name__ == "__main__":

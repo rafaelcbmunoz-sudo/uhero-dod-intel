@@ -8,38 +8,28 @@ Converts Markdown sections into Slack Block Kit blocks for clean scannability.
 
 import argparse
 import json
-import os
 import re
-import ssl
 import sys
 from pathlib import Path
-from urllib.request import Request, urlopen
 
 try:
-    import certifi
-    SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+    from scripts.common import (
+        http_json_request,
+        load_env_var,
+        sanitize_slack_text,
+        validate_slack_webhook_url,
+    )
 except ImportError:
-    SSL_CTX = ssl.create_default_context()
+    from common import (
+        http_json_request,
+        load_env_var,
+        sanitize_slack_text,
+        validate_slack_webhook_url,
+    )
 
 
 DEFAULT_GITHUB_REPO_URL = "https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel"
-
-
-def load_env_var(repo_root: Path, key: str, default: str = "") -> str:
-    """Load an environment variable from process env or local .env file."""
-    val = os.environ.get(key, "").strip()
-    if val:
-        return val
-    env_path = repo_root / ".env"
-    if env_path.exists():
-        for line in env_path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = line.split("=", 1)
-            if k.strip() == key:
-                return v.strip().strip('"').strip("'")
-    return default
+MAX_SLACK_BLOCKS = 50
 
 
 def load_webhook_url(repo_root: Path) -> str:
@@ -48,7 +38,8 @@ def load_webhook_url(repo_root: Path) -> str:
 
 
 def _convert_inline_mrkdwn(text: str) -> str:
-    """Convert inline Markdown formatting to Slack mrkdwn."""
+    """Convert inline Markdown formatting to Slack mrkdwn and neutralize mass mentions."""
+    text = sanitize_slack_text(text)
     text = re.sub(r"\[\[([^\]]+)\]\((https?://[^\)]+)\)\]", r"(<\2|\1>)", text)
     text = re.sub(r"\[([^\]]+)\]\((https?://[^\)]+)\)", r"<\2|\1>", text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"«B»\1«/B»", text)
@@ -142,6 +133,22 @@ def build_slack_payload(md: str) -> dict:
 
     flush_section()
 
+    if len(blocks) > MAX_SLACK_BLOCKS:
+        has_footer = blocks[-1].get("type") == "context"
+        if has_footer:
+            footer = blocks[-1]
+            body = blocks[: MAX_SLACK_BLOCKS - 2]
+            notice = {
+                "type": "section",
+                "text": {"type": "mrkdwn", "text": "_(Truncated to fit Slack 50-block limit; see CSVs below for full details.)_"},
+            }
+            blocks = body + [notice, footer]
+        else:
+            blocks = blocks[: MAX_SLACK_BLOCKS - 1] + [{
+                "type": "section",
+                "text": {"type": "mrkdwn", "text": "_(Truncated to fit Slack 50-block limit.)_"},
+            }]
+
     return {
         "text": "\n".join(fallback_lines),
         "blocks": blocks,
@@ -151,16 +158,15 @@ def build_slack_payload(md: str) -> dict:
 
 
 def post_to_slack(webhook_url: str, payload_dict: dict) -> tuple[int, str]:
-    """Send Block Kit payload to Slack Incoming Webhook."""
-    payload = json.dumps(payload_dict).encode("utf-8")
-    req = Request(
-        webhook_url,
-        data=payload,
-        headers={"Content-Type": "application/json"},
+    """Validate Slack webhook URL and send Block Kit payload with retries."""
+    validated_url = validate_slack_webhook_url(webhook_url)
+    status, body = http_json_request(
+        validated_url,
         method="POST",
+        payload=payload_dict,
+        timeout=20,
     )
-    with urlopen(req, timeout=20, context=SSL_CTX) as resp:
-        return resp.status, resp.read().decode("utf-8", errors="replace")
+    return status, body if isinstance(body, str) else json.dumps(body)
 
 
 def main():
