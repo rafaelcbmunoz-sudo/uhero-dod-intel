@@ -8,6 +8,8 @@ within the free 10 req/day basic quota, filters for DEPT OF DEFENSE, and appends
 deduplicates by notice_id into data/hawaii_sam_opps.csv.
 """
 
+from __future__ import annotations
+
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path

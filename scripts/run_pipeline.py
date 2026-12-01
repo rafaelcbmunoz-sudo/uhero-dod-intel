@@ -7,6 +7,8 @@ weekly brief, and optionally posts (or dry-runs) the Slack Block Kit payload.
 Individual scripts remain directly runnable for targeted debugging.
 """
 
+from __future__ import annotations
+
 import argparse
 import subprocess
 import sys

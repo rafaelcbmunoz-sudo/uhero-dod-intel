@@ -7,6 +7,8 @@ or local DoD primes to Hawaiʻi companies (recipient_locations = HI).
 Deduplicates by (prime_award_id, sub_award_id) into data/hawaii_dod_subawards.csv.
 """
 
+from __future__ import annotations
+
 from datetime import datetime, timedelta
 from pathlib import Path
 

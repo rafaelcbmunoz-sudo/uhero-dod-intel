@@ -9,6 +9,8 @@ Provides:
 - Atomic file and CSV writes (write-to-temp + os.replace)
 """
 
+from __future__ import annotations
+
 import csv
 import json
 import os

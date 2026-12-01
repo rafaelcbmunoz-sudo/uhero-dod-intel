@@ -10,6 +10,8 @@ Issue #2+ (Stacked Updates): Compares current CSV snapshots against
 data/brief_state.json from the previous Issue, flagging only changes.
 """
 
+from __future__ import annotations
+
 import argparse
 import csv
 import json
@@ -256,6 +258,11 @@ def _manual_award_key(item: dict) -> str:
     return f"{rec}::{amt}" if rec else ""
 
 
+def _is_non_hi_aor(row: dict) -> bool:
+    """Return True if a row is flagged as off-island Pacific AOR / non-HI work."""
+    return str(row.get("is_pacific_aor_non_hi", "")).strip().lower() == "true"
+
+
 def build_state_snapshot(
     issue_num: int,
     today_str: str,
@@ -267,7 +274,9 @@ def build_state_snapshot(
 ) -> dict:
     active_contracts = [
         r for r in awards
-        if r.get("award_category") == "Contract" and r.get("status") == "Active"
+        if r.get("award_category") == "Contract"
+        and r.get("status") == "Active"
+        and not _is_non_hi_aor(r)
     ]
     active_backlog = round(sum(float(r.get("award_amount") or 0) for r in active_contracts), 2)
     awards_state: dict[str, dict] = {}
@@ -351,13 +360,22 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
 
     active_contracts = [
         r for r in awards
-        if r.get("award_category") == "Contract" and r.get("status") == "Active"
+        if r.get("award_category") == "Contract"
+        and r.get("status") == "Active"
+        and not _is_non_hi_aor(r)
+    ]
+    non_hi_aor_active = [
+        r for r in awards
+        if r.get("award_category") == "Contract"
+        and r.get("status") == "Active"
+        and _is_non_hi_aor(r)
     ]
     expired_contracts = [
         r for r in awards
         if r.get("award_category") == "Contract" and r.get("status") != "Active"
     ]
     active_backlog = sum(float(r.get("award_amount") or 0) for r in active_contracts)
+    non_hi_aor_total = sum(float(r.get("award_amount") or 0) for r in non_hi_aor_active)
     sub_total = sum(float(r.get("sub_award_amount") or 0) for r in subawards)
 
     ttm_usd_str = _fmt_usd(ttm_info["ttm_net_usd"]) if ttm_info["ttm_net_usd"] else "N/A"
@@ -498,9 +516,9 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
 
     lines.append("")
 
-    # Section 2: Local HI Sub-Awards (>= $500K, Local Retention)
+    # Section 2: Local HI Sub-Awards (>= $500K, Qualitative Local-Capture Signal)
     if is_baseline:
-        lines.append("### 2. Local HI Sub-Awards (≥ $500K Retained In-State)")
+        lines.append("### 2. Local HI Sub-Awards (≥ $500K Qualitative Local-Capture Signal)")
         for r in subawards[:6]:
             sub_name = _clean_company(r.get("sub_awardee_name", ""))
             prime_name = _clean_company(r.get("prime_recipient_name", ""))
@@ -573,9 +591,14 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     lines.append("")
     fy23_str = _fmt_usd(ttm_info["fy23_usd"]) if ttm_info.get("fy23_usd") else "$4.03B"
     fy24_str = _fmt_usd(ttm_info["fy24_usd"]) if ttm_info.get("fy24_usd") else "$5.76B"
+    aor_note = (
+        f"; {len(non_hi_aor_active)} off-island Pacific AOR/CONUS contracts ({_fmt_usd(non_hi_aor_total)}) excluded from HI backlog"
+        if non_hi_aor_active else ""
+    )
     lines.append(
-        f"*Data: USAspending funding-agency DoD TTM mature thru {ttm_month} (captures GSA 47QF; runs 10–15% above awarding-agency; "
-        f"90-day direct DoD lag; {len(expired_contracts)} expired closeouts filtered), Sub-Awards (180d), SAM.gov API · "
+        f"*Data: USAspending funding-agency DoD TTM mature thru {ttm_month} (4-mo lag window; captures GSA 47QF; runs 10–15% above awarding-agency; "
+        f"{len(expired_contracts)} expired closeouts filtered{aor_note}; monthly burn is an indicative run-rate, not cash outlay), "
+        f"Sub-Awards (180d FSRS qualitative local-capture signal, not a macro total), SAM.gov API · "
         f"Benchmarks: OLDCC/DBEDT FY22 $3.24B & FY23 $3.63B (awarding-agency ties FY23 at $3.62B; FY21–FY22 awarding run 11–13% below OLDCC; "
         f"funding-agency FY23 {fy23_str} & FY24 {fy24_str}); "
         f"DBEDT local-prime range 44–55% (current TTM: {local_share_str}) · {today_str} · "

@@ -1,5 +1,7 @@
 """Unit tests for UHERO DoD Intel scripts."""
 
+from __future__ import annotations
+
 import json
 import sys
 import tempfile
@@ -125,6 +127,47 @@ class TestUsaspending(unittest.TestCase):
             loaded = fetch_usaspending.load_existing_csv(csv_path)
             self.assertEqual(set(loaded.keys()), {"CONT_AWD_1", "CONT_AWD_2"})
 
+    def test_classify_sector_and_pacific_aor(self):
+        # Dry Dock 3 Replacement must be MILCON, not Ship Repair
+        self.assertEqual(
+            fetch_usaspending.classify_sector(
+                "FY23 MCON PROJECT P-209, DRY DOCK 3 REPLACEMENT, JOINT BASE PEARL HARBOR HICKAM",
+                "BLACK CONSTRUCTION",
+                "NAVAL FACILITIES ENGINEERING COMMAND",
+                "N6274223F4007",
+            ),
+            "[MILCON]",
+        )
+        # N62478 custodial/waste must be Base Ops, not MILCON
+        self.assertEqual(
+            fetch_usaspending.classify_sector(
+                "SOLID WASTE COLLECTION AND CUSTODIAL SERVICES",
+                "ALOHA WASTE",
+                "NAVFAC HAWAII",
+                "N6247824C0001",
+            ),
+            "[Base Ops]",
+        )
+        # NETWORK ENTERPRISES INC shelf stocking must be Base Ops, not IT/Cyber
+        self.assertEqual(
+            fetch_usaspending.classify_sector(
+                "SHELF STOCKING AND CUSTODIAL OPERATIONS EO14042",
+                "NETWORK ENTERPRISES INC",
+                "DEFENSE COMMISSARY AGENCY",
+                "HDEC0822C0009",
+            ),
+            "[Base Ops]",
+        )
+        # Deterministic NAICS classification
+        self.assertEqual(fetch_usaspending.classify_sector("MODULAR WORK", naics_code="336611"), "[Ship Repair]")
+        self.assertEqual(fetch_usaspending.classify_sector("ENTERPRISE SUPPORT", naics_code="541512"), "[IT/Cyber]")
+        self.assertEqual(fetch_usaspending.classify_sector("PROTOTYPE", naics_code="541715"), "[R&D/Tech]")
+
+        # Pacific AOR non-HI detection
+        self.assertTrue(fetch_usaspending.is_pacific_aor_non_hi("FAMILY HOUSING CONSTRUCTION, KWAJALEIN ATOLL, REPUBLIC OF THE MARSHALL ISLANDS"))
+        self.assertTrue(fetch_usaspending.is_pacific_aor_non_hi("ADVISORY SERVICES AT ANDERSEN AFB, GUAM"))
+        self.assertFalse(fetch_usaspending.is_pacific_aor_non_hi("DRY DOCK 3 REPLACEMENT, JOINT BASE PEARL HARBOR HICKAM"))
+
 
 class TestSamOpportunities(unittest.TestCase):
     def test_fetch_uses_header_and_paginates(self):
@@ -163,6 +206,15 @@ class TestMonthlySeries(unittest.TestCase):
         self.assertEqual(fetch_monthly_series._fiscal_to_ym("2026", "4"), (2026, "2026-01"))
         self.assertEqual(fetch_monthly_series._ym_to_fiscal_year("2025-10"), 2026)
         self.assertEqual(fetch_monthly_series._ym_to_fiscal_year("2026-09"), 2026)
+
+    def test_lag_window_flags_four_months(self):
+        self.assertEqual(fetch_monthly_series.LAG_MONTHS, 4)
+        rows = fetch_monthly_series.build_monthly_rows({}, {}, "2026-11")
+        by_m = {r["month"]: r["is_lag_window"] for r in rows}
+        self.assertTrue(by_m["2026-08"])
+        self.assertTrue(by_m["2026-09"])
+        self.assertTrue(by_m["2026-11"])
+        self.assertFalse(by_m["2026-07"])
 
 
 class TestBriefAndSlack(unittest.TestCase):
@@ -269,6 +321,49 @@ class TestBriefAndSlack(unittest.TestCase):
             self.assertNotIn("Existing Co", md)
             self.assertIn("Plus 3 more prime changes", md)
             self.assertIn("CONT_AWD_EXISTING", state["awards"])
+
+    def test_pacific_aor_excluded_from_hi_headline_backlog(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            common.atomic_write_csv(
+                root / "data" / "hawaii_dod_awards.csv",
+                ["award_id", "tier", "sector_tag", "status", "award_category", "recipient_name", "award_amount", "est_monthly_burn_usd", "end_date", "description", "is_pacific_aor_non_hi", "usaspending_url"],
+                [
+                    {
+                        "award_id": "HI_1",
+                        "tier": "Major (≥$10M)",
+                        "sector_tag": "[MILCON]",
+                        "status": "Active",
+                        "award_category": "Contract",
+                        "recipient_name": "HI Builder",
+                        "award_amount": "50000000",
+                        "est_monthly_burn_usd": "1000000",
+                        "end_date": "2027-09-30",
+                        "description": "Pearl Harbor pier",
+                        "is_pacific_aor_non_hi": "False",
+                        "usaspending_url": "https://www.usaspending.gov/award/CONT_HI_1",
+                    },
+                    {
+                        "award_id": "KWAJ_1",
+                        "tier": "Major (≥$10M)",
+                        "sector_tag": "[MILCON]",
+                        "status": "Active",
+                        "award_category": "Contract",
+                        "recipient_name": "Pacific Builder",
+                        "award_amount": "68000000",
+                        "est_monthly_burn_usd": "1000000",
+                        "end_date": "2027-09-30",
+                        "description": "Kwajalein Atoll housing",
+                        "is_pacific_aor_non_hi": "True",
+                        "usaspending_url": "https://www.usaspending.gov/award/CONT_KWAJ_1",
+                    },
+                ],
+            )
+            md, state = generate_delta_brief.build_brief(root, mode="baseline")
+            self.assertEqual(state["active_contracts"], 1)
+            self.assertEqual(state["active_backlog_usd"], 50_000_000.0)
+            self.assertIn("1 off-island Pacific AOR/CONUS contracts ($68.0M) excluded from HI backlog", md)
 
 
 class TestRunPipeline(unittest.TestCase):

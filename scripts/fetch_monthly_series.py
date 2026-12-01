@@ -12,6 +12,8 @@ Outputs:
   Terminal Reconciliation & Sanity Check Table (FY2021–FY2026 vs. OLDCC/DBEDT benchmarks)
 """
 
+from __future__ import annotations
+
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -24,7 +26,7 @@ except ImportError:
 API_URL = "https://api.usaspending.gov/api/v2/search/spending_over_time/"
 START_DATE = "2020-10-01"
 CONTRACT_CODES = ["A", "B", "C", "D"]
-LAG_MONTHS = 3
+LAG_MONTHS = 4
 
 CSV_COLUMNS = [
     "fiscal_year",
@@ -189,7 +191,7 @@ def print_reconciliation_table(
         elif fy == 2024:
             note = "FY24 full-year actuals"
         elif fy == 2026:
-            note = "Includes 90d lag window (Sep 2026)"
+            note = "Includes 4-mo (~120d) lag window (Aug–Sep 2026)"
         print(f"FY{fy:<10} ${f_val/1e9:>12.2f}B ${a_val/1e9:>13.2f}B {diff_m:>+11.1f}M {loc_pct:>11.1f}%  {note}")
 
     print(
@@ -221,7 +223,7 @@ def print_reconciliation_table(
         f"Raw Latest TTM (thru {raw_latest['month']}): "
         f"${float(raw_latest['ttm_net_obligations_usd'])/1e9:.2f}B "
         f"({raw_latest['ttm_yoy_pct']:+}% YoY) · "
-        f"Local-Prime Share: {float(raw_latest['ttm_local_prime_share_pct']):.1f}% [includes 90d lag window]"
+        f"Local-Prime Share: {float(raw_latest['ttm_local_prime_share_pct']):.1f}% [includes 4-mo lag window]"
     )
     print(f"Total monthly observations: {len(rows)} ({rows[0]['month']} to {rows[-1]['month']})\n")
 

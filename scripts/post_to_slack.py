@@ -6,6 +6,8 @@ Reads SLACK_WEBHOOK_URL from environment or local .env file.
 Converts Markdown sections into Slack Block Kit blocks for clean scannability.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
