@@ -16,6 +16,7 @@ Department of Defense (DoD) spending is one of the three primary pillars of the 
 - **Active DoD Prime Contracts & IDVs (≥ $1M)** in Hawaiʻi (`Major ≥$10M` + `Mid $1M–$10M`) with deterministic monthly burn pacing.
 - **Local Hawaiʻi Sub-Awards (≥ $500K)** retained by Hawaiʻi-based companies (`recipient_locations = HI`).
 - **Pre-Award DoD Solicitations & MILCON Awards** via the SAM.gov Opportunities v2 API, `defense.gov/News/Contracts/`, and USACE/NAVFAC Pacific releases.
+- **Section 4: Advanced Manufacturing & Shipyard Partnerships** — separate qualitative feed (`data/hawaii_adv_mfg_signals.csv`) tracking non-dollar Hawaiʻi shipyard/defense pilots, MOUs, workforce/IBAS hubs, and industry days without altering the 4 deterministic dollar CSVs.
 
 ---
 
@@ -47,6 +48,7 @@ uhero-dod-intel/
 │   ├── hawaii_dod_awards.csv            # DoD prime awards (≥ $1M) with tier, status & local-prime flag
 │   ├── hawaii_dod_subawards.csv         # DoD sub-awards (≥ $500K) paid to HI firms
 │   ├── hawaii_sam_opps.csv              # Active HI DoD SAM.gov solicitations & notices
+│   ├── hawaii_adv_mfg_signals.csv       # Qualitative Adv Mfg & shipyard partnership signals (Section 4)
 │   ├── weekly_snapshots.csv             # Lightweight 1-row-per-week historical summary table
 │   └── brief_state.json                 # Weekly snapshot state for stacked Issue #N comparisons
 ├── outputs/
@@ -81,11 +83,13 @@ flowchart LR
 - **`scripts/fetch_sam_opportunities.py`**: Queries `api.sam.gov/opportunities/v2/search` (`state=HI`, past 30 days, `limit=100`, capped at `MAX_PAGES = 3`) for `DEPT OF DEFENSE` notices with canonical `https://sam.gov/opp/{noticeId}/view` links.
 
 ### Stage 2: Stacked Issue Generation (`Issue #1` → `Issue #2+`)
-- **`scripts/generate_delta_brief.py`**: Leads with mature TTM net obligations and local-prime share from `data/hawaii_dod_monthly_series.csv`, pairs them with active multi-year backlog and sub-award retention, and uses `data/brief_state.json` so **Issue #1** provides the complete active baseline while **Issue #2+** stacks cleanly on top of the prior Issue (`Update vs. Issue #N-1`). When run with `--save-state`, upserts a 1-row summary into `data/weekly_snapshots.csv`.
-- **Antigravity Agent OSINT**: Checks `defense.gov/News/Contracts/` ($7.5M+ daily awards), `poh.usace.army.mil`, and `pacific.navfac.navy.mil` for past-7-day dollar-quantified Hawaiʻi MILCON releases.
+- **`scripts/generate_delta_brief.py`**: Leads with mature TTM net obligations and local-prime share from `data/hawaii_dod_monthly_series.csv`, pairs them with active multi-year backlog and sub-award retention (Sections 1–3), and appends **Section 4: Advanced Manufacturing & Shipyard Partnerships** from `data/hawaii_adv_mfg_signals.csv` (`adv_mfg_signal_ids` tracked in `data/brief_state.json`, keeping the 4 deterministic dollar CSVs untouched). Uses `data/brief_state.json` so **Issue #1** provides the baseline while **Issue #2+** stacks cleanly (`Update vs. Issue #N-1`). When run with `--save-state`, upserts a 1-row summary into `data/weekly_snapshots.csv`.
+- **Antigravity Agent OSINT**:
+  - **Section 1 (Dollar Awards Only)**: Checks `defense.gov/News/Contracts/` ($7.5M+ daily awards), `poh.usace.army.mil`, and `pacific.navfac.navy.mil` for past-7-day dollar-quantified Hawaiʻi MILCON releases.
+  - **Section 4 (Qualitative Adv Mfg & Shipyard Signals)**: Checks `navsea.navy.mil`, `dvidshub.net`, `diu.mil`, `blueforgealliance.com`, `hawaii.edu/news`, `cochawaii.org`, `kuihao.org`, and SAM.gov Special Notices/RFIs for pilots, MOUs, IBAS hubs, and industry days, appending deduplicated canonical-URL rows to `data/hawaii_adv_mfg_signals.csv`.
 
 ### Stage 3: Slack Block Kit Delivery
-- **`scripts/post_to_slack.py`**: Formats `outputs/weekly_slack_brief.md` into clean Slack Block Kit sections (header, dividers, compact 1-line bullets, muted footer, `unfurl_links: false`) with direct links to all 3 GitHub CSVs (`Primes CSV`, `Subs CSV`, `SAM CSV`).
+- **`scripts/post_to_slack.py`**: Formats `outputs/weekly_slack_brief.md` into clean Slack Block Kit sections (header, dividers, compact 1-line bullets, muted footer, `unfurl_links: false`) with direct links to all 5 GitHub CSVs (`Primes CSV`, `Subs CSV`, `SAM CSV`, `Monthly Series CSV`, `Adv Mfg CSV`).
 
 ---
 

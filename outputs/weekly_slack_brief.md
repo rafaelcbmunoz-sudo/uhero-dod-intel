@@ -1,36 +1,37 @@
-# 🏝️ UHERO DoD Intel — Issue #4 (Update vs. Issue #3)
-**Week of Nov 24–Nov 30, 2026** · **TTM Net Obligations: $4.00B** (mature thru 2026-07) · **Local-Prime Share: 49.2%** · vs. Issue #3 (2026-11-30): **512 Active Primes (+127)** ($10.22B active multi-year backlog, +$816.4M)
+# 🏝️ UHERO DoD Intel — Issue #5 (Update vs. Issue #4)
+**Week of Nov 25–Dec 01, 2026** · **TTM Net Obligations: $4.00B** (mature thru 2026-07) · **Local-Prime Share: 49.2%** · vs. Issue #4 (2026-11-30): **504 Active Primes (-8)** ($10.14B active multi-year backlog, -$83.2M)
 
 ---
 
-### 1. Prime Contract Changes (≥ $1M, Since Issue #3)
-* 🆕 **Aptim Federal Services** [MILCON] — $133.0M ($2.61M/mo) · thru 05/2028 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6247824F4046_9700_N3943020D2225_9700)
-* 🆕 **Aptim Federal Services** [MILCON] — $80.6M ($1.17M/mo) · thru 04/2029 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N3943023F4645_9700_N3943020D2225_9700)
-* 🆕 **AECOM Technical Services** [Base Ops] — $66.7M ($0.97M/mo) · thru 09/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6274222F0106_9700_N6274217D1800_9700)
-* 🆕 **Nan** [MILCON] — $58.8M ($2.56M/mo) · thru 04/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W9128A25C0004_9700_-NONE-_-NONE-)
-* 🆕 **Nan** [MILCON] — $48.1M ($1.72M/mo) · thru 12/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6247825F0124_9700_N6247822D4009_9700)
-* 🆕 **Nan** [MILCON] — $44.2M ($1.77M/mo) · thru 10/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W9128A25FA012_9700_W9128A24D0005_9700)
-* 🆕 **J & J Maintenance** [MILCON] — $42.5M ($0.77M/mo) · thru 05/2030 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W912DY25FA171_9700_W912DY25D0028_9700)
-* 🆕 **AECOM Services** [Base Ops] — $41.2M ($0.19M/mo) · thru 07/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W9128A10C0002_9700_-NONE-_-NONE-)
-* 🆕 **AECOM Technical Services** [MILCON] — $35.1M ($0.58M/mo) · thru 09/2028 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6274223F0139_9700_N6274223D1802_9700)
-* 🆕 **Facility Services Management** [MILCON] — $30.5M ($0.85M/mo) · thru 09/2028 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W912DY25FA138_9700_W912DY25D0027_9700)
-* 🆕 **Insight Pacific** [MILCON] — $27.0M ($0.71M/mo) · thru 04/2028 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6247825F0050_9700_N6247822D4004_9700)
-* 🆕 **General Dynamics Information Technology** [MILCON] — $19.6M ($0.19M/mo) · thru 05/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_M6785418F4958_9700_GS00Q12NSD0012_4732)
-* 🆕 **Moffatt & Nichol - Burns & Mcdonnell Hawaii** [MILCON] — $18.5M ($0.31M/mo) · thru 09/2029 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6247824F4225_9700_N6247820D5035_9700)
-* 🆕 **Synergy Partners** [Ship Repair] — $17.9M ($0.48M/mo) · thru 10/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N0002424C2222_9700_-NONE-_-NONE-)
-* 🆕 **Jacobs/B&M A Joint Venture** [MILCON] — $17.4M ($0.24M/mo) · thru 03/2027 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6274221F0312_9700_N6274220D0002_9700)
-* _Plus 134 more prime changes in_ [Primes CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv)
+### 1. Prime Contract Changes (≥ $1M, Since Issue #4)
+* ⏹️ **Akahi Ingenesis Partners** [Base Ops] — Expired (thru 11/2026, removed from active burn) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W81K0424F0181_9700_HT005018D0027_9700)
+* ⏹️ **University Of Hawaii** [R&D/Tech] — Expired (thru 11/2026, removed from active burn) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_HR001122C0134_9700_-NONE-_-NONE-)
+* ⏹️ **Lawelawe Defense** [IT/Cyber] — Expired (thru 11/2026, removed from active burn) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W912HQ24C0024_9700_-NONE-_-NONE-)
+* ⏹️ **AECOM Technical Services** [MILCON] — Expired (thru 11/2026, removed from active burn) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6274223F0185_9700_N6274223D1802_9700)
+* ⏹️ **Rmaa-Api Joint Venture** [Base Ops] — Expired (thru 11/2026, removed from active burn) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6274218F0348_9700_N6274217D0006_9700)
+* ⏹️ **Kai Hawaii** [Base Ops] — Expired (thru 11/2026, removed from active burn) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W9128A22F0039_9700_W9128A21D0013_9700)
+* ⏹️ **Pryzm Consulting** [Consulting] — Expired (thru 11/2026, removed from active burn) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W9128A24F0007_9700_W9128A22D0004_9700)
+* ⏹️ **Thermal Engineering** [Base Ops] — Expired (thru 11/2026, removed from active burn) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_W9128A21F0063_9700_W9128A18D0002_9700)
 
-### 2. New Local HI Sub-Awards (≥ $500K, Since Issue #3)
-* No new ≥ $500K local sub-awards since Issue #3 (2026-11-30). ([Subs CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_subawards.csv))
+### 2. New Local HI Sub-Awards (≥ $500K, Since Issue #4)
+* No new ≥ $500K local sub-awards since Issue #4 (2026-11-30). ([Subs CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_subawards.csv))
 
-### 3. New SAM.gov Bids & Award Notices (Since Issue #3)
-* 🆕 **FY29 PN108808 Nonorganizational Vehicle Parking Garage at Tripler Army Medical…** (`W9128A27RWP01`) — Solicitation · [SAM.gov](https://sam.gov/opp/6352b135e0ce4a2b868d0dd1c5463d36/view) [MILCON]
-* 🆕 **Market Ready Grocery Items for Oahu** (`SPE302-27-R-0001`) — Combined Synopsis/Solicitation · [SAM.gov](https://sam.gov/opp/e2a9673f974245a39aaae16baab862d9/view)
-* 🆕 **BAFS Construction Material and Delivery** (`FA521527Q0002`) — Combined Synopsis/Solicitation · [SAM.gov](https://sam.gov/opp/1786ece6df224db2bf383c4bdffe85be/view)
-* 🆕 **FASTCLAD** (`SPMYM427Q30960001`) — Solicitation · [SAM.gov](https://sam.gov/opp/22d33d49357b4ca1984890c02e12bff4/view)
-* 🆕 **RETAINER, DISK VALVE** (`SPMYM427Q3087`) — Solicitation · [SAM.gov](https://sam.gov/opp/0a515917243646f08c37f43e17f5b5d1/view)
+### 3. New SAM.gov Bids & Award Notices (Since Issue #4)
+* 🆕 **TOTAL SAILOR: FIT TO FIGHT (TSFTF) WORKSHOPS RESILIENCE KEYNOTE SPEAKER** (`N0060427Q4008`) — Solicitation · [SAM.gov](https://sam.gov/opp/ea7f7a27c466428094041abff0f2f6f6/view)
+* 🆕 **RETAINER DISK VALVE** (`SPMYM427Q3072`) — Solicitation · [SAM.gov](https://sam.gov/opp/c2f93605d31849e09396ab4202a93e09/view)
+* 🆕 **GRIT BLAST ABRASIVE** (`SPMYM427Q3104`) — Solicitation · [SAM.gov](https://sam.gov/opp/7dc054cde6cf499ab6ef4556c8509f44/view)
+* 🆕 **SACK, FOR GRIT** (`SPMYM427Q3109`) — Solicitation · [SAM.gov](https://sam.gov/opp/17deb4256b5745eabcfb52e60803bacb/view)
+* 🆕 **COVERALLS** (`SPMYM427Q3106`) — Solicitation · [SAM.gov](https://sam.gov/opp/04547ec0902e42798013f5d57ae195cc/view)
+
+### 4. Advanced Manufacturing & Shipyard Partnerships (Non-Dollar Signals & Pilots, Since Issue #4)
+* 🆕 ⚙️ **Pacific Greenfield Initiative (Oahu Advanced Manufacturing RFI)** [Industrial Base/R&D] (11/2026) — _NAVFAC Pacific, DoD_: RFI for Oahu/JBPHH advanced manufacturing & industrial resilience facility (EUL/OTA/IGSA models) · [NAVFAC Pacific](https://sam.gov/opp/c98249fa71954627818f6ec9cbc5db56/view)
+* 🆕 ⚙️ **Combined Task Force 177 Deploys Autonomous Undersea Vehicles at RIMPAC 2026** [Robotics/Autonomous] (07/2026) — _CTF-177, UUVGRU-1, U.S. Pacific Fleet_: Pearl Harbor-staged autonomous undersea vehicle (UUV) operations for object localization and ISR · [DVIDS / CTF-177](https://www.dvidshub.net/image/9828175/combined-task-force-177-forces-deploy-undersea-vehicles-rimpac-2026)
+* 🆕 ⚙️ **RIMPAC 2026 Expeditionary Additive Manufacturing Demonstration** [Additive/3D Printing] (07/2026) — _NPS CAMRE, JAMC, FLEETWERX, The Forge_: Shipboard & Schofield Barracks containerized 3D printing demo producing 1000+ parts with autonomous delivery · [DVIDS / NPS CAMRE](https://www.dvidshub.net/news/569299/largest-advanced-manufacturing-demonstration-department-war-history-set-rimpac-2026)
+* 🆕 ⚙️ **PHNSY & IMF Innovation Lab (iLab) Additive Manufacturing** [Additive/3D Printing] (02/2026) — _PHNSY & IMF_: On-site industrial FDM 3D printing at Pearl Harbor shipyard iLab for submarine & ship repair parts · [DVIDS / PHNSY & IMF](https://www.dvidshub.net/video/996468/phnsyimf-b-roll-additive-manufacturing-vertical-916)
+* 🆕 ⚙️ **Federal Tour Spotlights Honolulu CC Advanced Manufacturing Hub** [Workforce/IBAS] (02/2026) — _Honolulu CC, DoD IBAS, PHNSY, Kuʻi Hao_: Federal defense officials toured HonCC precision machining & fabrication hub training shipyard & military talent · [University of Hawaiʻi News](https://www.hawaii.edu/news/2026/02/11/advanced-manufacturing-honolulu-cc-federal-tour/)
+* 🆕 ⚙️ **Pearl Harbor Naval Shipyard 2026 Technology Showcase** [Shipyard Modernization] (11/2025) — _PHNSY & IMF, Industry Vendors_: Industry engagement showcase on automation robotics and prototyping for depot-level ship repair · [SAM.gov / PHNSY & IMF](https://sam.gov/opp/1a24dafb5e9b41b99021f23e4113d34a/view)
+* _Plus 3 more new signals in_ [Adv Mfg CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_adv_mfg_signals.csv)
 
 ---
 
-*Data: USAspending funding-agency DoD TTM mature thru 2026-07 (4-mo lag window; captures GSA 47QF; runs 10–15% above awarding-agency; 1156 expired closeouts filtered; 18 off-island Pacific AOR/CONUS contracts ($370.3M) excluded from HI backlog; monthly burn is an indicative run-rate, not cash outlay), Sub-Awards (180d FSRS qualitative local-capture signal, not a macro total), SAM.gov API · Benchmarks: OLDCC/DBEDT FY22 $3.24B & FY23 $3.63B (awarding-agency ties FY23 at $3.62B; FY21–FY22 awarding run 11–13% below OLDCC; funding-agency FY23 $4.03B & FY24 $5.76B); DBEDT local-prime range 44–55% (current TTM: 49.2%) · 2026-11-30 · [Primes CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv) · [Subs CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_subawards.csv) · [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv) · [Monthly Series CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_monthly_series.csv)*
+*Data: USAspending funding-agency DoD TTM mature thru 2026-07 (110-day lag window; captures GSA 47QF; runs 10–15% above awarding-agency; aggregate monthly TTM series cannot text-filter descriptions, ~3.5% Pacific AOR ceiling; 1164 expired closeouts filtered; 18 off-island Pacific AOR/CONUS contracts ($370.3M) excluded from HI backlog; monthly burn is an indicative run-rate, not cash outlay), Sub-Awards (180d FSRS qualitative local-capture signal, not a macro total), SAM.gov API · Benchmarks: OLDCC/DBEDT FY22 $3.24B & FY23 $3.63B (awarding-agency ties FY23 at $3.62B; FY21–FY22 awarding run 11–13% below OLDCC; funding-agency FY23 $4.03B & FY24 $5.76B); DBEDT local-prime range 44–55% (current TTM: 49.2%) · 2026-12-01 · [Primes CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv) · [Subs CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_subawards.csv) · [SAM CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_sam_opps.csv) · [Monthly Series CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_monthly_series.csv) · [Adv Mfg CSV](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_adv_mfg_signals.csv)*

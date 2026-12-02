@@ -1,14 +1,15 @@
 {
-  "issue_number": 4,
-  "last_run_date": "2026-11-30",
+  "issue_number": 5,
+  "last_run_date": "2026-12-01",
+  "lookback_days": 1095,
   "ttm_mature_end_month": "2026-07",
   "ttm_net_obligations_usd": 4001699755.83,
   "ttm_local_prime_share_pct": 49.17,
-  "active_contracts": 512,
-  "active_backlog_usd": 10222922764.95,
-  "active_obligated_usd": 10222922764.95,
-  "subawards_total_usd": 22792456.72,
-  "sam_opps_count": 74,
+  "active_contracts": 504,
+  "active_backlog_usd": 10139697393.67,
+  "active_obligated_usd": 10139697393.67,
+  "subawards_total_usd": 17004953.97,
+  "sam_opps_count": 39,
   "awards": {
     "CONT_AWD_N6274223F4007_9700_N6274222D1311_9700": {
       "status": "Active",
@@ -641,7 +642,7 @@
       "end_date": "2027-02-17"
     },
     "CONT_AWD_W81K0424F0181_9700_HT005018D0027_9700": {
-      "status": "Active",
+      "status": "Expired/Closeout Mod",
       "award_amount": 34029721.95,
       "end_date": "2026-11-30"
     },
@@ -951,7 +952,7 @@
       "end_date": "2027-07-21"
     },
     "CONT_AWD_HR001122C0134_9700_-NONE-_-NONE-": {
-      "status": "Active",
+      "status": "Expired/Closeout Mod",
       "award_amount": 22335922.0,
       "end_date": "2026-11-30"
     },
@@ -1641,7 +1642,7 @@
       "end_date": "2026-02-28"
     },
     "CONT_AWD_W912HQ24C0024_9700_-NONE-_-NONE-": {
-      "status": "Active",
+      "status": "Expired/Closeout Mod",
       "award_amount": 11312044.96,
       "end_date": "2026-11-30"
     },
@@ -2341,7 +2342,7 @@
       "end_date": "2022-09-30"
     },
     "CONT_AWD_N6274223F0185_9700_N6274223D1802_9700": {
-      "status": "Active",
+      "status": "Expired/Closeout Mod",
       "award_amount": 7066240.0,
       "end_date": "2026-11-30"
     },
@@ -3971,7 +3972,7 @@
       "end_date": "2026-12-15"
     },
     "CONT_AWD_N6274218F0348_9700_N6274217D0006_9700": {
-      "status": "Active",
+      "status": "Expired/Closeout Mod",
       "award_amount": 3554405.0,
       "end_date": "2026-11-30"
     },
@@ -5336,7 +5337,7 @@
       "end_date": "2026-04-28"
     },
     "CONT_AWD_W9128A22F0039_9700_W9128A21D0013_9700": {
-      "status": "Active",
+      "status": "Expired/Closeout Mod",
       "award_amount": 2168640.0,
       "end_date": "2026-11-30"
     },
@@ -6676,7 +6677,7 @@
       "end_date": "2026-09-30"
     },
     "CONT_AWD_W9128A24F0007_9700_W9128A22D0004_9700": {
-      "status": "Active",
+      "status": "Expired/Closeout Mod",
       "award_amount": 1523339.0,
       "end_date": "2026-11-30"
     },
@@ -7566,7 +7567,7 @@
       "end_date": "2027-05-15"
     },
     "CONT_AWD_W9128A21F0063_9700_W9128A18D0002_9700": {
-      "status": "Active",
+      "status": "Expired/Closeout Mod",
       "award_amount": 1235058.37,
       "end_date": "2026-11-30"
     },
@@ -8442,10 +8443,8 @@
     }
   },
   "subaward_keys": [
-    "N0002426C4411::13SEA237382-SAMPSON",
     "47QFCA22F0039::P000040002",
     "47QFSA25F0011::I26-20242-SHP-TO1",
-    "N6274224F0224::26S35045",
     "47QFSA25F0011::I26-20242-KTS-TO1",
     "N6274225F0310::149002398",
     "N6247822F4464::1000100080826",
@@ -8461,6 +8460,11 @@
     "W52P1J19F0398::MI-14917"
   ],
   "sam_ids": [
+    "ea7f7a27c466428094041abff0f2f6f6",
+    "c2f93605d31849e09396ab4202a93e09",
+    "7dc054cde6cf499ab6ef4556c8509f44",
+    "17deb4256b5745eabcfb52e60803bacb",
+    "04547ec0902e42798013f5d57ae195cc",
     "e2a9673f974245a39aaae16baab862d9",
     "22d33d49357b4ca1984890c02e12bff4",
     "1786ece6df224db2bf383c4bdffe85be",
@@ -8473,68 +8477,39 @@
     "a4333c36bbbb4771803e4d8fdb5aa2a7",
     "a0e8b10db274421fa3d76df08dfc7b19",
     "091908bbc9e641f2949007046d2ae7ac",
-    "e4f2bdc21bab431d8dddd03dc4c01ccf",
     "d9bb6102e23b4043848b17c63f856f0d",
     "c4b889da0da04b079000bf300a9dc0dc",
-    "acbda2e3114540779f082511393f7e07",
-    "9a2ff2d7b27140cb805dc1481aad58ca",
-    "812aa3b35bf740b0be1ab6c49ce02874",
     "e8d10433106145dc80de0ed92597563d",
     "ba40d50ffedc417c930f181c8abd29d1",
     "43addcf8e83e407abe1e1eae4740ed03",
-    "3a5fe2f20b304889b0f17687c4ada66d",
-    "23e2d91f3748449b9af5a76d93214dc0",
     "04f5890dafc541c1a9603d70a94262ad",
-    "d6e9698d28ac41e780e5390faf2cdcb3",
     "8b3e1e1b580c4eb68c5f1f2d54f69712",
     "13cf2d50d6e640c8825b5044ac367021",
     "ae089f6c856e4a34b2b9e812479e63e4",
-    "aaee747ecb7a4b1abcb2c8223347e1bb",
-    "8033a263b38a4ab1b7a024eaee75f3cf",
     "6aea637a1b9a41089d34e394d70c94f0",
-    "5aac7859cea146609931b9a7d099b8f8",
-    "453c225c20d8498393fbc0c676bbf30a",
-    "30441fe1f9c344a68f8bdbe5d59a9002",
     "2d502cbbfc1d473c90ab902ab5f06a23",
     "d62fd425f09d4f9b9833e25e0d7dfbf0",
     "a67b085ef1d64513a0ddf80426b1dda6",
     "8f42817f18b540b5845ca7184eb4a737",
     "7ac9a28eebd2436d8fd94acf11815acf",
-    "6ffc6cf546b549669c0eb2b2fd1a8a20",
-    "1dc8f9f64cbc46dc9779da90810a5461",
     "0905a94d999c4af2b0c09a07813750d9",
-    "033eaaa00647400494fb54f912d47e42",
     "fa9dce67ee4b49c6acc7ae6849e7e95d",
     "b4c172fa4e72485381f5dcfa3de5a93d",
     "4a4ccd7a233b45c58b2544a47fe40cb8",
-    "f21fad56c4b0474eafcfd4c539d935bb",
-    "99d38fd464024370a3aa9272108a3a18",
-    "8acd8a9b026f40e6901f586f4ed6a554",
-    "202ce6caf0d848939e55b4348c7f7195",
-    "1e3e9f340cb5484cb5b0ebd8e0eb2145",
-    "71748db1a0964e9daf4586968bd85a26",
-    "f840f82281444eeeaa0c6d5c59f535d6",
-    "4fbe5fc6f21244d0bce002264b433d08",
-    "23f9de65d8fc4ab2be236b3307de2f7d",
-    "56adfa5f86fe4a65a48dc4e38866872c",
-    "2639354128ef4b3aae7689a07b6e029e",
-    "0772f146a1274d52af648ee6f0d4319d",
-    "b6586e1d0baa49c9b96e8a0dec063214",
-    "8b0e0859787f4343ae18301be3142b20",
-    "2eca0c585c0747cf949597589dc284a1",
-    "d48fb59b4fef473da514ba891ac0d58b",
-    "79e4633480e5425699034db0df4ffc0e",
-    "6cf3c02b4d984e76a7237febe61a35b7",
-    "982444e2ae534c23ac0ab6654da3a5ed",
     "b2665b8b4aa943d3ae3fcc2e7bd26f05",
-    "ac6ea778bef840589122d595377d6a8f",
-    "c98249fa71954627818f6ec9cbc5db56",
-    "8fb0453f40314290950a01a9a96f482c",
-    "061a7511daa94e3a9bafaa69d4ba327e",
     "fa829affbe8646be99c9735d83c49303",
-    "dba2430a0c384863848f5e51c42d3713",
-    "234f45238d714d3d8a7bafb45682dfaf",
     "e04fdfa0a31e400ea37c0b0483ea9ced"
   ],
-  "manual_award_ids": []
+  "manual_award_ids": [],
+  "adv_mfg_signal_ids": [
+    "RFI-PGI-20260929",
+    "RIMPAC-2026-CTF177-UUV",
+    "RIMPAC-2026-ADV-MFG",
+    "PHNSY-ILAB-AM-2026",
+    "HONCC-IBAS-TOUR-2026",
+    "PHNSY-TECH-SHOWCASE-2026",
+    "HONCC-IBAS-LAUNCH-2025",
+    "THE-FORGE-OPENING-2025",
+    "ARL-UH-DEFENSE-2024"
+  ]
 }

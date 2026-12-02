@@ -594,6 +594,92 @@ class TestBriefAndSlack(unittest.TestCase):
             self.assertIn("hawaii_dod_awards.csv", err_buf.getvalue())
             self.assertEqual(state["lookback_days"], 1095)
 
+    def test_section4_adv_mfg_baseline_and_delta_dedup(self):
+        cols = [
+            "signal_id", "published_date", "source_org", "title", "partners",
+            "tech_domain", "dollar_value_optional", "summary", "canonical_url",
+            "first_observed", "last_observed",
+        ]
+        rows = [
+            {
+                "signal_id": f"SIG-{i}",
+                "published_date": f"2026-11-0{i + 1}",
+                "source_org": "DVIDS",
+                "title": f"Shipyard Pilot {i}",
+                "partners": "PHNSY, UH Mānoa",
+                "tech_domain": "Additive/3D Printing",
+                "dollar_value_optional": "",
+                "summary": f"Pilot summary {i}",
+                "canonical_url": f"https://www.dvidshub.net/news/{100 + i}",
+                "first_observed": "2026-12-01",
+                "last_observed": "2026-12-01",
+            }
+            for i in range(7)
+        ]
+        # Duplicate signal_id should deduplicate cleanly
+        rows.append(dict(rows[0]))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            csv_path = root / "data" / "hawaii_adv_mfg_signals.csv"
+            common.atomic_write_csv(csv_path, cols, rows)
+
+            # Baseline shows top 6 most recent (SIG-6 down to SIG-1) + "more signals" rollup
+            md_base, state_base = generate_delta_brief.build_brief(root, mode="baseline")
+            self.assertIn("### 4. Advanced Manufacturing & Shipyard Partnerships (Non-Dollar Signals & Pilots)", md_base)
+            self.assertIn("⚙️ **Shipyard Pilot 6** [Additive/3D Printing]", md_base)
+            self.assertNotIn("Shipyard Pilot 0", md_base)
+            self.assertIn("Plus 1 more signals in", md_base)
+            self.assertIn("[Adv Mfg CSV]", md_base)
+            self.assertEqual(len(state_base["adv_mfg_signal_ids"]), 7)
+            self.assertEqual(state_base["active_contracts"], 0)
+            self.assertEqual(state_base["active_backlog_usd"], 0.0)
+
+            # Delta mode with all signals already seen shows muted line
+            (root / "data" / "brief_state.json").write_text(json.dumps(state_base), encoding="utf-8")
+            md_no_new, state_no_new = generate_delta_brief.build_brief(root, mode="auto")
+            self.assertIn("No new advanced manufacturing or shipyard partnership signals since Issue #1", md_no_new)
+
+            # Adding a new signal surfaces only the new item with 🆕
+            rows.append({
+                "signal_id": "SIG-NEW",
+                "published_date": "2026-12-01",
+                "source_org": "NAVFAC Pacific",
+                "title": "Pacific Greenfield MOU",
+                "partners": "NAVFAC Pacific, JBPHH",
+                "tech_domain": "Industrial Base/R&D",
+                "dollar_value_optional": "",
+                "summary": "New Oahu industrial resilience partnership",
+                "canonical_url": "https://sam.gov/opp/new-signal/view",
+                "first_observed": "2026-12-01",
+                "last_observed": "2026-12-01",
+            })
+            common.atomic_write_csv(csv_path, cols, rows)
+            md_delta, state_delta = generate_delta_brief.build_brief(root, mode="auto")
+            self.assertIn("🆕 ⚙️ **Pacific Greenfield MOU** [Industrial Base/R&D]", md_delta)
+            self.assertNotIn("Shipyard Pilot 6", md_delta)
+            self.assertIn("SIG-NEW", state_delta["adv_mfg_signal_ids"])
+
+    def test_section4_handles_empty_or_missing_csv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            # Missing CSV
+            md_missing, state_missing = generate_delta_brief.build_brief(root, mode="baseline")
+            self.assertNotIn("### 4.", md_missing)
+            self.assertEqual(state_missing["adv_mfg_signal_ids"], [])
+
+            # Empty (header-only) CSV
+            common.atomic_write_csv(
+                root / "data" / "hawaii_adv_mfg_signals.csv",
+                ["signal_id", "published_date", "source_org", "title", "partners", "tech_domain", "dollar_value_optional", "summary", "canonical_url", "first_observed", "last_observed"],
+                [],
+            )
+            md_empty, state_empty = generate_delta_brief.build_brief(root, mode="baseline")
+            self.assertNotIn("### 4.", md_empty)
+            self.assertEqual(state_empty["adv_mfg_signal_ids"], [])
+
 
 class TestRunPipeline(unittest.TestCase):
     def test_run_pipeline_stops_on_fetcher_failure(self):

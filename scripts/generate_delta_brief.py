@@ -81,7 +81,7 @@ STRICT_ADV_MFG_KEYWORDS = (
 )
 
 
-def _get_csv_urls(repo_root: Path) -> tuple[str, str, str, str]:
+def _get_csv_urls(repo_root: Path) -> tuple[str, str, str, str, str]:
     repo_url = load_env_var(repo_root, "GITHUB_REPO_URL", DEFAULT_GITHUB_REPO_URL).rstrip("/")
     base = f"{repo_url}/blob/main/data"
     return (
@@ -89,6 +89,7 @@ def _get_csv_urls(repo_root: Path) -> tuple[str, str, str, str]:
         f"{base}/hawaii_dod_subawards.csv",
         f"{base}/hawaii_sam_opps.csv",
         f"{base}/hawaii_dod_monthly_series.csv",
+        f"{base}/hawaii_adv_mfg_signals.csv",
     )
 
 
@@ -323,6 +324,46 @@ def _warn_stale_csvs(repo_root: Path, max_age_hours: float = STALE_CSV_HOURS) ->
     return stale
 
 
+def _adv_mfg_key(row: dict) -> str:
+    """Return stable deduplication key for a qualitative advanced manufacturing signal."""
+    return (row.get("signal_id") or "").strip() or (row.get("canonical_url") or "").strip()
+
+
+def _load_adv_mfg_signals(repo_root: Path) -> list[dict]:
+    """Load and deduplicate qualitative Adv Mfg & Shipyard signals sorted newest first."""
+    rows = load_csv_rows(repo_root / "data" / "hawaii_adv_mfg_signals.csv")
+    deduped: dict[str, dict] = {}
+    for r in rows:
+        key = _adv_mfg_key(r)
+        if not key or not (r.get("title") or "").strip():
+            continue
+        deduped[key] = r
+    return sorted(
+        deduped.values(),
+        key=lambda r: (str(r.get("published_date") or "").strip(), _adv_mfg_key(r)),
+        reverse=True,
+    )
+
+
+def _format_adv_mfg_bullet(row: dict, csv_fallback_url: str, *, is_new: bool = False) -> str:
+    """Render one concise Section 4 bullet for Markdown and Slack Block Kit."""
+    prefix = "🆕 " if is_new else ""
+    title = sanitize_slack_text(_truncate_clean(row.get("title") or "", 78))
+    domain = sanitize_slack_text((row.get("tech_domain") or "").strip())
+    domain_part = f" [{domain}]" if domain else ""
+    dt = (row.get("published_date") or "").strip()
+    dt_part = f" ({_short_ym(dt)})" if dt else ""
+    partners = sanitize_slack_text((row.get("partners") or "").strip())
+    partners_part = f" — _{partners}_" if partners else ""
+    summary = sanitize_slack_text(_truncate_clean(row.get("summary") or "", 115))
+    summary_part = f": {summary}" if (partners_part and summary) else (f" — {summary}" if summary else "")
+    opt_val = sanitize_slack_text((row.get("dollar_value_optional") or "").strip())
+    val_part = f" ({opt_val})" if opt_val else ""
+    url = (row.get("canonical_url") or "").strip() or csv_fallback_url
+    src = sanitize_slack_text((row.get("source_org") or "Source").strip())
+    return f"* {prefix}⚙️ **{title}**{domain_part}{dt_part}{partners_part}{summary_part}{val_part} · [{src}]({url})"
+
+
 def build_state_snapshot(
     issue_num: int,
     today_str: str,
@@ -332,6 +373,7 @@ def build_state_snapshot(
     ttm_info: dict,
     manual_award_ids: list[str] | None = None,
     lookback_days: int = PRIME_LOOKBACK_DAYS,
+    adv_mfg_signals: list[dict] | None = None,
 ) -> dict:
     active_contracts = [
         r for r in awards
@@ -365,6 +407,7 @@ def build_state_snapshot(
         "subaward_keys": [r["subaward_key"] for r in subawards if r.get("subaward_key")],
         "sam_ids": [r["notice_id"] for r in sam_opps if r.get("notice_id")],
         "manual_award_ids": sorted(set(manual_award_ids or [])),
+        "adv_mfg_signal_ids": [k for r in (adv_mfg_signals or []) if (k := _adv_mfg_key(r))],
     }
 
 
@@ -409,13 +452,14 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     today = datetime.now()
     today_str = today.strftime("%Y-%m-%d")
     week_label = f"{(today - timedelta(days=6)).strftime('%b %d')}–{today.strftime('%b %d, %Y')}"
-    AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL, MONTHLY_CSV_URL = _get_csv_urls(repo_root)
+    AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL, MONTHLY_CSV_URL, ADV_MFG_CSV_URL = _get_csv_urls(repo_root)
 
     _warn_stale_csvs(repo_root)
 
     awards = load_csv_rows(repo_root / "data" / "hawaii_dod_awards.csv")
     all_subawards = load_csv_rows(repo_root / "data" / "hawaii_dod_subawards.csv")
     all_sam_opps = load_csv_rows(repo_root / "data" / "hawaii_sam_opps.csv")
+    adv_mfg_signals = _load_adv_mfg_signals(repo_root)
     subaward_cutoff_str = (today - timedelta(days=SUBAWARD_LOOKBACK_DAYS)).strftime("%Y-%m-%d")
     subawards = [r for r in all_subawards if _is_recent_subaward(r, subaward_cutoff_str)]
     sam_opps = [r for r in all_sam_opps if _is_open_sam_notice(r, today_str)]
@@ -469,7 +513,8 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
             f"**Local-Prime Share: {local_share_str}** · "
             f"**{len(active_contracts)} Active Primes** ({_fmt_usd(active_backlog)} active multi-year backlog) · "
             f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · "
-            f"[SAM CSV]({SAM_CSV_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL})"
+            f"[SAM CSV]({SAM_CSV_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL}) · "
+            f"[Adv Mfg CSV]({ADV_MFG_CSV_URL})"
         )
     else:
         prev_num = prev_state["issue_number"]
@@ -663,6 +708,31 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         else:
             lines.append(f"* No new Hawaiʻi DoD notices on SAM.gov since Issue #{prev_num} ({prev_date}). ([SAM CSV]({SAM_CSV_URL}))")
 
+    # Section 4: Advanced Manufacturing & Shipyard Partnerships (Non-Dollar Signals & Pilots)
+    if adv_mfg_signals:
+        lines.append("")
+        if is_baseline:
+            lines.append("### 4. Advanced Manufacturing & Shipyard Partnerships (Non-Dollar Signals & Pilots)")
+            for r in adv_mfg_signals[:6]:
+                lines.append(_format_adv_mfg_bullet(r, ADV_MFG_CSV_URL, is_new=False))
+            if len(adv_mfg_signals) > 6:
+                lines.append(f"* _Plus {len(adv_mfg_signals) - 6} more signals in_ [Adv Mfg CSV]({ADV_MFG_CSV_URL})")
+        else:
+            prev_num = prev_state["issue_number"]
+            prev_date = prev_state.get("last_run_date", "last issue")
+            known_adv_mfg = set(prev_state.get("adv_mfg_signal_ids", []))
+            lines.append(f"### 4. Advanced Manufacturing & Shipyard Partnerships (Non-Dollar Signals & Pilots, Since Issue #{prev_num})")
+            new_adv_mfg = [r for r in adv_mfg_signals if _adv_mfg_key(r) not in known_adv_mfg]
+            if new_adv_mfg:
+                for r in new_adv_mfg[:6]:
+                    lines.append(_format_adv_mfg_bullet(r, ADV_MFG_CSV_URL, is_new=True))
+                if len(new_adv_mfg) > 6:
+                    lines.append(f"* _Plus {len(new_adv_mfg) - 6} more new signals in_ [Adv Mfg CSV]({ADV_MFG_CSV_URL})")
+            else:
+                lines.append(
+                    f"* No new advanced manufacturing or shipyard partnership signals since Issue #{prev_num} ({prev_date}). ([Adv Mfg CSV]({ADV_MFG_CSV_URL}))"
+                )
+
     lines.append("")
     lines.append("---")
     lines.append("")
@@ -681,7 +751,8 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         f"funding-agency FY23 {fy23_str} & FY24 {fy24_str}); "
         f"DBEDT local-prime range 44–55% (current TTM: {local_share_str}) · {today_str} · "
         f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · "
-        f"[SAM CSV]({SAM_CSV_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL})*"
+        f"[SAM CSV]({SAM_CSV_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL}) · "
+        f"[Adv Mfg CSV]({ADV_MFG_CSV_URL})*"
     )
 
     new_state = build_state_snapshot(
@@ -693,6 +764,7 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         ttm_info,
         manual_award_ids=sorted(reported_manual_ids),
         lookback_days=PRIME_LOOKBACK_DAYS,
+        adv_mfg_signals=adv_mfg_signals,
     )
     return "\n".join(lines) + "\n", new_state
 
