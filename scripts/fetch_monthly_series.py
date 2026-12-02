@@ -14,8 +14,9 @@ Outputs:
 
 from __future__ import annotations
 
+import calendar
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 try:
@@ -26,7 +27,7 @@ except ImportError:
 API_URL = "https://api.usaspending.gov/api/v2/search/spending_over_time/"
 START_DATE = "2020-10-01"
 CONTRACT_CODES = ["A", "B", "C", "D"]
-LAG_MONTHS = 4
+LAG_DAYS = 110
 
 CSV_COLUMNS = [
     "fiscal_year",
@@ -106,14 +107,33 @@ def query_spending_over_time(
     return series
 
 
+def _is_lag_month(ym: str, today_date: date) -> bool:
+    """Return True if a month's calendar month-end is fewer than LAG_DAYS before today_date."""
+    y, m = int(ym[:4]), int(ym[5:7])
+    last_day = calendar.monthrange(y, m)[1]
+    month_end = date(y, m, last_day)
+    return (today_date - month_end).days < LAG_DAYS
+
+
+def _normalize_today(today: date | datetime | str | None) -> date:
+    if today is None:
+        return datetime.now().date()
+    if isinstance(today, datetime):
+        return today.date()
+    if isinstance(today, str):
+        return datetime.strptime(today[:10], "%Y-%m-%d").date()
+    return today
+
+
 def build_monthly_rows(
     funding_series: dict[str, tuple[int, float]],
     local_series: dict[str, tuple[int, float]],
     end_ym: str,
+    today: date | datetime | str | None = None,
 ) -> list[dict]:
     """Assemble chronologically sorted monthly rows with rolling TTM and lag-window flags."""
     months = _iter_calendar_months(START_DATE[:7], end_ym)
-    n = len(months)
+    today_date = _normalize_today(today)
     rows: list[dict] = []
 
     for i, ym in enumerate(months):
@@ -139,7 +159,7 @@ def build_monthly_rows(
                 if prev_ttm:
                     ttm_yoy = round(((ttm_net_val - prev_ttm) / abs(prev_ttm)) * 100, 2)
 
-        is_lag = i >= (n - LAG_MONTHS)
+        is_lag = _is_lag_month(ym, today_date)
         rows.append({
             "fiscal_year": fy,
             "month": ym,
@@ -191,7 +211,7 @@ def print_reconciliation_table(
         elif fy == 2024:
             note = "FY24 full-year actuals"
         elif fy == 2026:
-            note = "Includes 4-mo (~120d) lag window (Aug–Sep 2026)"
+            note = f"Includes {LAG_DAYS}-day reporting lag window"
         print(f"FY{fy:<10} ${f_val/1e9:>12.2f}B ${a_val/1e9:>13.2f}B {diff_m:>+11.1f}M {loc_pct:>11.1f}%  {note}")
 
     print(
@@ -223,7 +243,7 @@ def print_reconciliation_table(
         f"Raw Latest TTM (thru {raw_latest['month']}): "
         f"${float(raw_latest['ttm_net_obligations_usd'])/1e9:.2f}B "
         f"({raw_latest['ttm_yoy_pct']:+}% YoY) · "
-        f"Local-Prime Share: {float(raw_latest['ttm_local_prime_share_pct']):.1f}% [includes 4-mo lag window]"
+        f"Local-Prime Share: {float(raw_latest['ttm_local_prime_share_pct']):.1f}% [includes {LAG_DAYS}-day lag window]"
     )
     print(f"Total monthly observations: {len(rows)} ({rows[0]['month']} to {rows[-1]['month']})\n")
 
@@ -246,7 +266,7 @@ def main():
         local_series = f_local.result()
         awarding_series = f_awarding.result()
 
-    rows = build_monthly_rows(funding_series, local_series, end_ym)
+    rows = build_monthly_rows(funding_series, local_series, end_ym, today=today.date())
     atomic_write_csv(out_path, CSV_COLUMNS, rows)
 
     print_reconciliation_table(rows, awarding_series)

@@ -159,8 +159,10 @@ def classify_sector(
         return "[Base Ops]"
 
     # 2. Deterministic NAICS / PSC classification
-    if naics.startswith("23") or psc.startswith(("Y", "Z")):
+    if naics.startswith("23") or psc.startswith(("Y", "Z2")):
         return "[MILCON]"
+    if psc.startswith("Z1"):
+        return "[Base Ops]"
     if naics == "336611" or psc.startswith(("J019", "J999", "19")):
         return "[Ship Repair]"
     if naics.startswith("5415") or psc.startswith("D"):
@@ -181,7 +183,7 @@ def classify_sector(
         "mcon", "milcon", "construction", "family housing",
         "dry dock 3 replacement", "drydock replacement",
         "modular facility", "site work", "dredg", "pier", "wharf",
-        "infrastructure", "facilities engineering",
+        "facilities engineering",
     )):
         return "[MILCON]"
     if any(k in desc_sub for k in (
@@ -203,9 +205,22 @@ def classify_sector(
     return "[Base Ops]"
 
 
+def _parse_ymd(date_str: Any) -> datetime | None:
+    """Parse a YYYY-MM-DD prefix, returning None when missing or invalid."""
+    s = str(date_str or "").strip()[:10]
+    if len(s) != 10:
+        return None
+    try:
+        return datetime.strptime(s, "%Y-%m-%d")
+    except ValueError:
+        return None
+
+
 def compute_monthly_burn(category: str, status: str, amount_val: any, start_str: str, end_str: str) -> any:
-    """Compute monthly burn ONLY for Active Contract rows; blank for IDVs and Expired."""
+    """Compute monthly burn ONLY for Active Contract rows with valid dates; blank otherwise."""
     if category != "Contract" or status != "Active":
+        return ""
+    if _parse_ymd(start_str) is None or _parse_ymd(end_str) is None:
         return ""
     try:
         amt = float(amount_val or 0)

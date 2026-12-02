@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import io
 import json
+import os
+import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -96,6 +101,19 @@ class TestUsaspending(unittest.TestCase):
             fetch_usaspending.compute_monthly_burn("Contract", "Active", 12_000_000, "2026-01-01", "2027-01-01"),
             1_000_000.0,
         )
+        # Missing or unparseable dates must return blank instead of falling back to 1 month
+        self.assertEqual(
+            fetch_usaspending.compute_monthly_burn("Contract", "Active", 12_000_000, "", "2027-01-01"),
+            "",
+        )
+        self.assertEqual(
+            fetch_usaspending.compute_monthly_burn("Contract", "Active", 12_000_000, "2026-01-01", ""),
+            "",
+        )
+        self.assertEqual(
+            fetch_usaspending.compute_monthly_burn("Contract", "Active", 12_000_000, "not-a-date", "2027-01-01"),
+            "",
+        )
 
     def test_award_dedup_key_prefers_internal_id(self):
         row = {
@@ -158,10 +176,35 @@ class TestUsaspending(unittest.TestCase):
             ),
             "[Base Ops]",
         )
-        # Deterministic NAICS classification
+        # Deterministic NAICS / PSC classification
         self.assertEqual(fetch_usaspending.classify_sector("MODULAR WORK", naics_code="336611"), "[Ship Repair]")
         self.assertEqual(fetch_usaspending.classify_sector("ENTERPRISE SUPPORT", naics_code="541512"), "[IT/Cyber]")
         self.assertEqual(fetch_usaspending.classify_sector("PROTOTYPE", naics_code="541715"), "[R&D/Tech]")
+
+        # PSC Z1 vs Z2 and bare "infrastructure" keyword refinement
+        self.assertEqual(
+            fetch_usaspending.classify_sector("REPAIR WHARF", naics_code="237990", psc_code="Z2PZ"),
+            "[MILCON]",
+        )
+        self.assertEqual(
+            fetch_usaspending.classify_sector("TIERED INFRASTRUCTURE MAINTENANCE", naics_code="541330", psc_code="Z1JZ"),
+            "[Base Ops]",
+        )
+        self.assertEqual(
+            fetch_usaspending.classify_sector("OPERATIONS AND MAINTENANCE", naics_code="236220", psc_code="Z1DA"),
+            "[MILCON]",
+        )
+        self.assertEqual(
+            fetch_usaspending.classify_sector(
+                "SUPPORTING INFRASTRUCTURE",
+                "GENERAL DYNAMICS INFORMATION TECHNOLOGY",
+                "DEPT OF THE NAVY",
+                "M6785418F4958",
+                naics_code="517110",
+                psc_code="5805",
+            ),
+            "[Base Ops]",
+        )
 
         # Pacific AOR non-HI detection
         self.assertTrue(fetch_usaspending.is_pacific_aor_non_hi("FAMILY HOUSING CONSTRUCTION, KWAJALEIN ATOLL, REPUBLIC OF THE MARSHALL ISLANDS"))
@@ -170,6 +213,9 @@ class TestUsaspending(unittest.TestCase):
 
 
 class TestSamOpportunities(unittest.TestCase):
+    def test_max_pages_capped_for_quota_safety(self):
+        self.assertEqual(fetch_sam_opportunities.MAX_PAGES, 3)
+
     def test_fetch_uses_header_and_paginates(self):
         calls = []
 
@@ -207,14 +253,23 @@ class TestMonthlySeries(unittest.TestCase):
         self.assertEqual(fetch_monthly_series._ym_to_fiscal_year("2025-10"), 2026)
         self.assertEqual(fetch_monthly_series._ym_to_fiscal_year("2026-09"), 2026)
 
-    def test_lag_window_flags_four_months(self):
-        self.assertEqual(fetch_monthly_series.LAG_MONTHS, 4)
-        rows = fetch_monthly_series.build_monthly_rows({}, {}, "2026-11")
+    def test_lag_window_calendar_days_on_dec_1(self):
+        self.assertEqual(fetch_monthly_series.LAG_DAYS, 110)
+        # On Dec 1, 2026, partial Dec month must not flip 2026-08 (92d since 2026-08-31) to mature
+        rows = fetch_monthly_series.build_monthly_rows({}, {}, "2026-12", today=date(2026, 12, 1))
         by_m = {r["month"]: r["is_lag_window"] for r in rows}
+        self.assertFalse(by_m["2026-07"])
         self.assertTrue(by_m["2026-08"])
         self.assertTrue(by_m["2026-09"])
+        self.assertTrue(by_m["2026-10"])
         self.assertTrue(by_m["2026-11"])
-        self.assertFalse(by_m["2026-07"])
+        self.assertTrue(by_m["2026-12"])
+
+        # Once 110 days have elapsed since 2026-08-31 (2026-12-19), 2026-08 becomes mature
+        rows_dec19 = fetch_monthly_series.build_monthly_rows({}, {}, "2026-12", today=date(2026, 12, 19))
+        by_m_dec19 = {r["month"]: r["is_lag_window"] for r in rows_dec19}
+        self.assertFalse(by_m_dec19["2026-08"])
+        self.assertTrue(by_m_dec19["2026-09"])
 
 
 class TestBriefAndSlack(unittest.TestCase):
@@ -364,6 +419,180 @@ class TestBriefAndSlack(unittest.TestCase):
             self.assertEqual(state["active_contracts"], 1)
             self.assertEqual(state["active_backlog_usd"], 50_000_000.0)
             self.assertIn("1 off-island Pacific AOR/CONUS contracts ($68.0M) excluded from HI backlog", md)
+            self.assertIn("aggregate monthly TTM series cannot text-filter descriptions", md)
+
+    def test_pacific_aor_excluded_from_section1_deltas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            (root / "data" / "brief_state.json").write_text(
+                json.dumps({
+                    "issue_number": 4,
+                    "last_run_date": "2026-11-30",
+                    "lookback_days": 1095,
+                    "awards": {},
+                    "subaward_keys": [],
+                    "sam_ids": [],
+                }),
+                encoding="utf-8",
+            )
+            common.atomic_write_csv(
+                root / "data" / "hawaii_dod_awards.csv",
+                ["award_id", "tier", "sector_tag", "status", "award_category", "recipient_name", "award_amount", "est_monthly_burn_usd", "end_date", "description", "is_pacific_aor_non_hi", "usaspending_url"],
+                [
+                    {
+                        "award_id": "HI_NEW",
+                        "tier": "Major (≥$10M)",
+                        "sector_tag": "[MILCON]",
+                        "status": "Active",
+                        "award_category": "Contract",
+                        "recipient_name": "NAN INC",
+                        "award_amount": "58765400",
+                        "est_monthly_burn_usd": "2560000",
+                        "end_date": "2027-04-07",
+                        "description": "Pearl Harbor construction",
+                        "is_pacific_aor_non_hi": "False",
+                        "usaspending_url": "https://www.usaspending.gov/award/CONT_HI_NEW",
+                    },
+                    {
+                        "award_id": "GUAM_NEW",
+                        "tier": "Major (≥$10M)",
+                        "sector_tag": "[MILCON]",
+                        "status": "Active",
+                        "award_category": "Contract",
+                        "recipient_name": "Guam Offshore Co",
+                        "award_amount": "80000000",
+                        "est_monthly_burn_usd": "1000000",
+                        "end_date": "2028-01-01",
+                        "description": "Construction at Andersen AFB, Guam",
+                        "is_pacific_aor_non_hi": "True",
+                        "usaspending_url": "https://www.usaspending.gov/award/CONT_GUAM_NEW",
+                    },
+                ],
+            )
+            md, state = generate_delta_brief.build_brief(root, mode="auto")
+            self.assertIn("**Nan, Inc.**", md)
+            self.assertNotIn("Guam Offshore Co", md)
+            self.assertEqual(state["active_contracts"], 1)
+            self.assertEqual(state["lookback_days"], fetch_usaspending.LOOKBACK_DAYS)
+
+    def test_open_sam_and_180d_subaward_filtering(self):
+        today = datetime.now()
+        future_str = (today + timedelta(days=10)).strftime("%Y-%m-%d")
+        past_str = (today - timedelta(days=2)).strftime("%Y-%m-%d")
+        recent_sub_str = (today - timedelta(days=30)).strftime("%Y-%m-%d")
+        old_sub_str = (today - timedelta(days=185)).strftime("%Y-%m-%d")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            common.atomic_write_csv(
+                root / "data" / "hawaii_sam_opps.csv",
+                ["notice_id", "solicitation_number", "notice_type", "title", "naics_code", "award_amount", "posted_date", "response_deadline", "sam_url"],
+                [
+                    {
+                        "notice_id": "OPEN_1",
+                        "solicitation_number": "SOL-OPEN",
+                        "notice_type": "Solicitation",
+                        "title": "Open Pier Construction",
+                        "naics_code": "237990",
+                        "award_amount": "",
+                        "posted_date": today.strftime("%Y-%m-%d"),
+                        "response_deadline": future_str,
+                        "sam_url": "https://sam.gov/opp/OPEN_1/view",
+                    },
+                    {
+                        "notice_id": "BLANK_1",
+                        "solicitation_number": "SOL-BLANK",
+                        "notice_type": "Award Notice",
+                        "title": "Blank Deadline Award Notice",
+                        "naics_code": "236220",
+                        "award_amount": "5000000",
+                        "posted_date": today.strftime("%Y-%m-%d"),
+                        "response_deadline": "",
+                        "sam_url": "https://sam.gov/opp/BLANK_1/view",
+                    },
+                    {
+                        "notice_id": "CLOSED_1",
+                        "solicitation_number": "SOL-CLOSED",
+                        "notice_type": "Solicitation",
+                        "title": "Expired Solicitation Should Hide",
+                        "naics_code": "236220",
+                        "award_amount": "",
+                        "posted_date": past_str,
+                        "response_deadline": past_str,
+                        "sam_url": "https://sam.gov/opp/CLOSED_1/view",
+                    },
+                ],
+            )
+            common.atomic_write_csv(
+                root / "data" / "hawaii_dod_subawards.csv",
+                ["subaward_key", "sub_awardee_name", "prime_recipient_name", "sub_award_amount", "sub_award_date", "description", "prime_usaspending_url"],
+                [
+                    {
+                        "subaward_key": "SUB_RECENT",
+                        "sub_awardee_name": "RECENT HI SUB INC",
+                        "prime_recipient_name": "PRIME CO",
+                        "sub_award_amount": "2000000",
+                        "sub_award_date": recent_sub_str,
+                        "description": "Recent work",
+                        "prime_usaspending_url": "https://www.usaspending.gov/award/CONT_1",
+                    },
+                    {
+                        "subaward_key": "SUB_OLD",
+                        "sub_awardee_name": "STALE HI SUB INC",
+                        "prime_recipient_name": "PRIME CO",
+                        "sub_award_amount": "9000000",
+                        "sub_award_date": old_sub_str,
+                        "description": "Old work beyond 180d",
+                        "prime_usaspending_url": "https://www.usaspending.gov/award/CONT_2",
+                    },
+                ],
+            )
+            md, state = generate_delta_brief.build_brief(root, mode="baseline")
+            self.assertIn("Open Pier Construction", md)
+            self.assertIn("Blank Deadline Award Notice", md)
+            self.assertNotIn("Expired Solicitation Should Hide", md)
+            self.assertEqual(state["sam_opps_count"], 2)
+            self.assertEqual(set(state["sam_ids"]), {"OPEN_1", "BLANK_1"})
+
+            self.assertIn("Recent Hi Sub", md)
+            self.assertNotIn("Stale Hi Sub", md)
+            self.assertEqual(state["subawards_total_usd"], 2_000_000.0)
+            self.assertEqual(state["subaward_keys"], ["SUB_RECENT"])
+
+    def test_clean_company_preserves_nan_inc(self):
+        self.assertEqual(generate_delta_brief._clean_company("NAN INC"), "Nan, Inc.")
+        self.assertEqual(generate_delta_brief._clean_company("NAN, INC."), "Nan, Inc.")
+        self.assertEqual(generate_delta_brief._clean_company("Nan Inc."), "Nan, Inc.")
+        self.assertEqual(generate_delta_brief._clean_company("HENSEL PHELPS CONSTRUCTION CO"), "Hensel Phelps Construction Co")
+
+    def test_lookback_change_note_and_stale_csv_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            awards_csv = root / "data" / "hawaii_dod_awards.csv"
+            common.atomic_write_csv(awards_csv, ["award_id"], [])
+            stale_ts = datetime.now().timestamp() - (26 * 3600)
+            os.utime(awards_csv, (stale_ts, stale_ts))
+
+            (root / "data" / "brief_state.json").write_text(
+                json.dumps({
+                    "issue_number": 3,
+                    "last_run_date": "2026-11-23",
+                    "lookback_days": 365,
+                    "awards": {},
+                    "subaward_keys": [],
+                    "sam_ids": [],
+                }),
+                encoding="utf-8",
+            )
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                _, state = generate_delta_brief.build_brief(root, mode="auto")
+            self.assertIn("lookback_days changed from 365 to 1095", out_buf.getvalue())
+            self.assertIn("hawaii_dod_awards.csv", err_buf.getvalue())
+            self.assertEqual(state["lookback_days"], 1095)
 
 
 class TestRunPipeline(unittest.TestCase):
@@ -381,18 +610,47 @@ class TestRunPipeline(unittest.TestCase):
                 called_names = [call.args[0].name for call in mocked.call_args_list]
                 self.assertNotIn("generate_delta_brief.py", called_names)
 
-    def test_run_pipeline_full_success_with_dry_run(self):
+    def test_run_pipeline_dry_run_never_saves_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             def fake_run(script_path, args=None, cwd=None):
                 return script_path.name, 0, "ok", ""
 
             with patch.object(run_pipeline, "_run_script", side_effect=fake_run) as mocked:
-                rc = run_pipeline.run_pipeline(root, dry_run=True)
+                rc = run_pipeline.run_pipeline(root, save_state=True, dry_run=True)
                 self.assertEqual(rc, 0)
-                called_names = [call.args[0].name for call in mocked.call_args_list]
-                self.assertIn("generate_delta_brief.py", called_names)
-                self.assertIn("post_to_slack.py", called_names)
+                brief_calls = [c for c in mocked.call_args_list if c.args[0].name == "generate_delta_brief.py"]
+                self.assertEqual(len(brief_calls), 1)
+                self.assertNotIn("--save-state", brief_calls[0].args[1] or [])
+                post_calls = [c for c in mocked.call_args_list if c.args[0].name == "post_to_slack.py"]
+                self.assertEqual(len(post_calls), 1)
+                self.assertIn("--dry-run", post_calls[0].args[1] or [])
+
+    def test_run_pipeline_dry_run_preserves_brief_state_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            (root / "outputs").mkdir()
+            scripts_dir = root / "scripts"
+            scripts_dir.mkdir()
+            # Copy scripts so Path(__file__).resolve() stays inside tmp and isolates outputs/data
+            for name in ("common.py", "fetch_usaspending.py", "generate_delta_brief.py", "post_to_slack.py"):
+                shutil.copy2(REPO_ROOT / "scripts" / name, scripts_dir / name)
+            initial_state = json.dumps({
+                "issue_number": 4,
+                "last_run_date": "2026-11-30",
+                "lookback_days": 1095,
+                "awards": {},
+                "subaward_keys": [],
+                "sam_ids": [],
+            }) + "\n"
+            state_path = root / "data" / "brief_state.json"
+            state_path.write_text(initial_state, encoding="utf-8")
+
+            rc = run_pipeline.run_pipeline(root, skip_fetch=True, save_state=True, dry_run=True)
+            self.assertEqual(rc, 0)
+            self.assertEqual(state_path.read_text(encoding="utf-8"), initial_state)
+            self.assertFalse((root / "data" / "weekly_snapshots.csv").exists())
 
 
 if __name__ == "__main__":

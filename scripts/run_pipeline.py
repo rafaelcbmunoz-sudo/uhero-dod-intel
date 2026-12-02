@@ -46,6 +46,8 @@ def run_pipeline(
 ) -> int:
     """Run fetchers concurrently, generate the brief, and optionally post to Slack."""
     scripts_dir = repo_root / "scripts"
+    if dry_run:
+        save_state = False
 
     if not skip_fetch:
         print("Running 4 data fetchers concurrently...")
@@ -106,7 +108,7 @@ def main() -> None:
     parser.add_argument("--mode", choices=["auto", "delta", "baseline"], default="auto")
     parser.add_argument("--no-save-state", action="store_true", help="Do not update brief_state.json or weekly_snapshots.csv")
     parser.add_argument("--post", action="store_true", help="Post generated brief to Slack")
-    parser.add_argument("--dry-run", action="store_true", help="Preview Slack Block Kit JSON without posting")
+    parser.add_argument("--dry-run", action="store_true", help="Preview Slack Block Kit JSON without posting or saving state")
     args = parser.parse_args()
 
     rc = run_pipeline(
@@ -114,7 +116,7 @@ def main() -> None:
         skip_fetch=args.skip_fetch,
         allow_partial=args.allow_partial,
         mode=args.mode,
-        save_state=not args.no_save_state,
+        save_state=not args.no_save_state and not args.dry_run,
         post=args.post,
         dry_run=args.dry_run,
     )

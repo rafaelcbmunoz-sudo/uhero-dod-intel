@@ -24,7 +24,7 @@ except ImportError:
 API_URL = "https://api.sam.gov/opportunities/v2/search"
 LOOKBACK_DAYS = 30
 PAGE_LIMIT = 100
-MAX_PAGES = 10
+MAX_PAGES = 3
 
 CSV_COLUMNS = [
     "notice_id",

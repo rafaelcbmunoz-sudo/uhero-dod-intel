@@ -16,6 +16,8 @@ import argparse
 import csv
 import json
 import re
+import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -28,6 +30,7 @@ try:
         load_env_var,
         sanitize_slack_text,
     )
+    from scripts.fetch_usaspending import LOOKBACK_DAYS as PRIME_LOOKBACK_DAYS
 except ImportError:
     from common import (
         atomic_write_csv,
@@ -37,9 +40,21 @@ except ImportError:
         load_env_var,
         sanitize_slack_text,
     )
+    try:
+        from fetch_usaspending import LOOKBACK_DAYS as PRIME_LOOKBACK_DAYS
+    except ImportError:
+        PRIME_LOOKBACK_DAYS = 1095
 
 DEFAULT_GITHUB_REPO_URL = "https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel"
 MAX_DELTA_AWARDS = 15
+SUBAWARD_LOOKBACK_DAYS = 180
+STALE_CSV_HOURS = 24
+INPUT_CSVS = (
+    "hawaii_dod_awards.csv",
+    "hawaii_dod_subawards.csv",
+    "hawaii_sam_opps.csv",
+    "hawaii_dod_monthly_series.csv",
+)
 
 HIGH_SIGNAL_KEYWORDS = (
     "macc", "milcon", "dry dock", "drydock", "waterfront", "munitions",
@@ -167,6 +182,9 @@ def _truncate_clean(text: str, max_len: int = 85) -> str:
 
 
 def _clean_company(name: str) -> str:
+    raw = " ".join((name or "").split()).strip()
+    if re.fullmatch(r"nan,?\s+(?:inc|incorporated)\.?", raw, flags=re.IGNORECASE):
+        return "Nan, Inc."
     cleaned = (name or "").title()
     cleaned = re.sub(
         r",?\s+(?:incorporated|inc|l\.l\.c\.|llc|corporation|corp|ltd|llp)\.?$",
@@ -263,6 +281,48 @@ def _is_non_hi_aor(row: dict) -> bool:
     return str(row.get("is_pacific_aor_non_hi", "")).strip().lower() == "true"
 
 
+def _is_open_sam_notice(row: dict, today_str: str) -> bool:
+    """Return True if a SAM notice is open (response_deadline >= today_str or blank)."""
+    deadline = str(row.get("response_deadline") or "").strip()[:10]
+    if not deadline:
+        return True
+    try:
+        datetime.strptime(deadline, "%Y-%m-%d")
+    except ValueError:
+        return True
+    return deadline >= today_str
+
+
+def _is_recent_subaward(row: dict, cutoff_str: str) -> bool:
+    """Return True if sub_award_date is within the trailing 180-day window (>= cutoff_str)."""
+    dt = str(row.get("sub_award_date") or "").strip()[:10]
+    if len(dt) != 10:
+        return False
+    try:
+        datetime.strptime(dt, "%Y-%m-%d")
+    except ValueError:
+        return False
+    return dt >= cutoff_str
+
+
+def _warn_stale_csvs(repo_root: Path, max_age_hours: float = STALE_CSV_HOURS) -> list[str]:
+    """Log a stderr warning if any existing input CSV is older than max_age_hours."""
+    now_ts = time.time()
+    stale: list[str] = []
+    for name in INPUT_CSVS:
+        p = repo_root / "data" / name
+        if not p.exists():
+            continue
+        age_hours = (now_ts - p.stat().st_mtime) / 3600.0
+        if age_hours > max_age_hours:
+            stale.append(name)
+            print(
+                f"Warning: {name} is {age_hours:.1f}h old (> {max_age_hours:.0f}h); run fetchers to refresh.",
+                file=sys.stderr,
+            )
+    return stale
+
+
 def build_state_snapshot(
     issue_num: int,
     today_str: str,
@@ -271,6 +331,7 @@ def build_state_snapshot(
     sam_opps: list[dict],
     ttm_info: dict,
     manual_award_ids: list[str] | None = None,
+    lookback_days: int = PRIME_LOOKBACK_DAYS,
 ) -> dict:
     active_contracts = [
         r for r in awards
@@ -291,6 +352,7 @@ def build_state_snapshot(
     return {
         "issue_number": issue_num,
         "last_run_date": today_str,
+        "lookback_days": lookback_days,
         "ttm_mature_end_month": ttm_info.get("month", ""),
         "ttm_net_obligations_usd": round(ttm_info.get("ttm_net_usd", 0.0), 2),
         "ttm_local_prime_share_pct": round(ttm_info.get("ttm_local_share_pct", 0.0), 2),
@@ -349,14 +411,26 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     week_label = f"{(today - timedelta(days=6)).strftime('%b %d')}–{today.strftime('%b %d, %Y')}"
     AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL, MONTHLY_CSV_URL = _get_csv_urls(repo_root)
 
+    _warn_stale_csvs(repo_root)
+
     awards = load_csv_rows(repo_root / "data" / "hawaii_dod_awards.csv")
-    subawards = load_csv_rows(repo_root / "data" / "hawaii_dod_subawards.csv")
-    sam_opps = load_csv_rows(repo_root / "data" / "hawaii_sam_opps.csv")
+    all_subawards = load_csv_rows(repo_root / "data" / "hawaii_dod_subawards.csv")
+    all_sam_opps = load_csv_rows(repo_root / "data" / "hawaii_sam_opps.csv")
+    subaward_cutoff_str = (today - timedelta(days=SUBAWARD_LOOKBACK_DAYS)).strftime("%Y-%m-%d")
+    subawards = [r for r in all_subawards if _is_recent_subaward(r, subaward_cutoff_str)]
+    sam_opps = [r for r in all_sam_opps if _is_open_sam_notice(r, today_str)]
     ttm_info = _load_latest_mature_ttm(repo_root)
 
     state_path = repo_root / "data" / "brief_state.json"
     prev_state = None if mode == "baseline" else _load_state(state_path)
     is_baseline = prev_state is None or mode == "baseline"
+
+    prev_lookback = prev_state.get("lookback_days") if prev_state else None
+    if prev_lookback is not None and int(prev_lookback) != PRIME_LOOKBACK_DAYS:
+        print(
+            f"Note: lookback_days changed from {prev_lookback} to {PRIME_LOOKBACK_DAYS} "
+            f"(prime scope comparison vs. Issue #{prev_state.get('issue_number')} may reflect window change)."
+        )
 
     active_contracts = [
         r for r in awards
@@ -434,9 +508,10 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
             tag = r.get("sector_tag") or "[Base Ops]"
             amt = _fmt_usd(r.get("award_amount", ""))
             burn = _fmt_burn(r.get("est_monthly_burn_usd", ""))
+            burn_part = f" ({burn})" if burn else ""
             pop = f"thru {_short_ym(r.get('end_date', ''))}" if r.get("end_date") else ""
             tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""), include_milcon=False)
-            lines.append(f"* **{rec}** {tag} — {amt} ({burn}) · {pop} · [USAspending]({r.get('usaspending_url')}){tech}")
+            lines.append(f"* **{rec}** {tag} — {amt}{burn_part} · {pop} · [USAspending]({r.get('usaspending_url')}){tech}")
 
         if rest_major or mid_active:
             rest_parts = []
@@ -456,6 +531,8 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
 
         award_deltas: list[str] = []
         for r in awards:
+            if _is_non_hi_aor(r):
+                continue
             aid = r.get("award_id", "")
             dedup_key = award_dedup_key(r)
             rec = _clean_company(r.get("recipient_name", ""))
@@ -596,7 +673,8 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         if non_hi_aor_active else ""
     )
     lines.append(
-        f"*Data: USAspending funding-agency DoD TTM mature thru {ttm_month} (4-mo lag window; captures GSA 47QF; runs 10–15% above awarding-agency; "
+        f"*Data: USAspending funding-agency DoD TTM mature thru {ttm_month} (110-day lag window; captures GSA 47QF; runs 10–15% above awarding-agency; "
+        f"aggregate monthly TTM series cannot text-filter descriptions, ~3.5% Pacific AOR ceiling; "
         f"{len(expired_contracts)} expired closeouts filtered{aor_note}; monthly burn is an indicative run-rate, not cash outlay), "
         f"Sub-Awards (180d FSRS qualitative local-capture signal, not a macro total), SAM.gov API · "
         f"Benchmarks: OLDCC/DBEDT FY22 $3.24B & FY23 $3.63B (awarding-agency ties FY23 at $3.62B; FY21–FY22 awarding run 11–13% below OLDCC; "
@@ -614,6 +692,7 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         sam_opps,
         ttm_info,
         manual_award_ids=sorted(reported_manual_ids),
+        lookback_days=PRIME_LOOKBACK_DAYS,
     )
     return "\n".join(lines) + "\n", new_state
 
