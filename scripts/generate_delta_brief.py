@@ -1,25 +1,21 @@
 #!/usr/bin/env python3
 """
-Generate a cumulative, dollar-focused weekly Slack brief for UHERO economists.
+Generate the concise weekly Slack brief (outputs/weekly_slack_brief.md) and
+the detailed weekly data findings report (outputs/weekly_findings/YYYY-MM-DD_findings.md).
 
-Issue #1 (Baseline): Full active prime portfolio (≥$10M listed + $1M–$10M rollup)
-with 2-word sector tags, top local HI DoD sub-awards (≥$500K), and signal-ranked
-SAM.gov bids.
-
-Issue #2+ (Stacked Updates): Compares current CSV snapshots against
-data/brief_state.json from the previous Issue, flagging only changes.
+Static methodology, caveats, and benchmarks live in METHODOLOGY.md.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import re
 import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 try:
     from scripts.common import (
@@ -30,6 +26,7 @@ try:
         load_env_var,
         sanitize_slack_text,
     )
+    from scripts.fetch_sam_opportunities import dedup_sam_notices, is_major_signal
     from scripts.fetch_usaspending import LOOKBACK_DAYS as PRIME_LOOKBACK_DAYS
 except ImportError:
     from common import (
@@ -40,15 +37,17 @@ except ImportError:
         load_env_var,
         sanitize_slack_text,
     )
+    from fetch_sam_opportunities import dedup_sam_notices, is_major_signal
     try:
         from fetch_usaspending import LOOKBACK_DAYS as PRIME_LOOKBACK_DAYS
     except ImportError:
         PRIME_LOOKBACK_DAYS = 1095
 
 DEFAULT_GITHUB_REPO_URL = "https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel"
-MAX_DELTA_AWARDS = 15
+MAX_SLACK_BULLETS = 5
 SUBAWARD_LOOKBACK_DAYS = 180
 STALE_CSV_HOURS = 24
+HST_TZ = ZoneInfo("Pacific/Honolulu")
 INPUT_CSVS = (
     "hawaii_dod_awards.csv",
     "hawaii_dod_subawards.csv",
@@ -90,6 +89,14 @@ def _get_csv_urls(repo_root: Path) -> tuple[str, str, str, str, str]:
         f"{base}/hawaii_sam_opps.csv",
         f"{base}/hawaii_dod_monthly_series.csv",
         f"{base}/hawaii_adv_mfg_signals.csv",
+    )
+
+
+def _get_doc_urls(repo_root: Path, today_str: str) -> tuple[str, str]:
+    repo_url = load_env_var(repo_root, "GITHUB_REPO_URL", DEFAULT_GITHUB_REPO_URL).rstrip("/")
+    return (
+        f"{repo_url}/blob/main/METHODOLOGY.md",
+        f"{repo_url}/blob/main/outputs/weekly_findings/{today_str}_findings.md",
     )
 
 
@@ -162,11 +169,6 @@ def _fmt_burn(val: float | str) -> str:
         return ""
 
 
-def _fmt_signed_burn(delta: float) -> str:
-    sign = "+" if delta >= 0 else "-"
-    return f"{sign}${abs(delta) / 1e6:.2f}M/mo"
-
-
 def _short_ym(date_str: str) -> str:
     if len(date_str) >= 7:
         return f"{date_str[5:7]}/{date_str[:4]}"
@@ -212,11 +214,9 @@ def _tech_flag(*texts: str, naics: str = "", include_milcon: bool = True) -> str
     """Tag true Adv Mfg/Tech or Workforce innovation items; label routine civil/MILCON cleanly."""
     blob = " ".join(texts).lower()
 
-    # Check strict hardware/manufacturing/R&D terms first (prefix-aware for robotic*, prototyp*, etc.)
     if any(re.search(rf"\b{re.escape(k)}", blob) for k in STRICT_ADV_MFG_KEYWORDS):
         return " ⚙️ [Adv Mfg / Tech]"
 
-    # Routine civil/MILCON construction (water, paving, taxiway, building) is NEVER tagged ⚙️
     is_routine_milcon = (
         naics.startswith("23")
         or any(k in blob for k in ROUTINE_MILCON_KEYWORDS)
@@ -224,7 +224,6 @@ def _tech_flag(*texts: str, naics: str = "", include_milcon: bool = True) -> str
     if is_routine_milcon:
         return " [MILCON]" if include_milcon else ""
 
-    # Non-MILCON OTA forecasts / acquisitions count as defense acquisition innovation
     if re.search(r"\bother transaction\b|\bota\b", blob):
         return " ⚙️ [Adv Mfg / Tech]"
 
@@ -235,7 +234,7 @@ def _tech_flag(*texts: str, naics: str = "", include_milcon: bool = True) -> str
 
 
 def _sam_signal_score(row: dict) -> tuple[int, str]:
-    """Rank MILCON / Construction / OTA / major RFPs high; push -Q- RFQs down."""
+    """Rank MILCON / Construction / OTA / major RFPs high."""
     title = (row.get("title") or "").lower()
     sol = (row.get("solicitation_number") or "").upper()
     naics = (row.get("naics_code") or "").strip()
@@ -258,7 +257,6 @@ def _sam_signal_score(row: dict) -> tuple[int, str]:
     if "-R-" in sol or "RA" in sol:
         score += 15
 
-    # Penalize routine small-dollar quotes (-Q- / minor parts)
     if "-Q-" in sol or re.search(r"27Q\d", sol):
         score -= 60
     if any(k in title for k in ROUTINE_QUOTE_KEYWORDS):
@@ -448,11 +446,388 @@ def upsert_weekly_snapshot(repo_root: Path, state: dict) -> Path:
     return snap_path
 
 
-def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
-    today = datetime.now()
+def _collect_prime_deltas(
+    awards: list[dict],
+    manual_awards: list[dict],
+    prev_awards: dict,
+    known_manual_ids: set[str],
+) -> tuple[list[dict], list[dict], int, int, set[str]]:
+    """Classify prime deltas into active (new/mod/manual) and expired items."""
+    active_deltas: list[dict] = []
+    expired_deltas: list[dict] = []
+    new_cnt = 0
+    mod_cnt = 0
+    reported_manual_ids = set(known_manual_ids)
+
+    for r in awards:
+        if _is_non_hi_aor(r):
+            continue
+        aid = r.get("award_id", "")
+        dedup_key = award_dedup_key(r)
+        rec = _clean_company(r.get("recipient_name", ""))
+        tag = r.get("sector_tag") or "[Base Ops]"
+        amt = float(r.get("award_amount") or 0)
+        burn = _fmt_burn(r.get("est_monthly_burn_usd", ""))
+        pop = f"thru {_short_ym(r.get('end_date', ''))}" if r.get("end_date") else ""
+        url = r.get("usaspending_url", "")
+        tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""), include_milcon=False)
+
+        old = prev_awards.get(dedup_key) or prev_awards.get(aid)
+        if old is None:
+            if r.get("status") == "Active" or r.get("award_category") == "IDV":
+                burn_part = f" ({burn})" if burn else f" ({r.get('award_category', 'Award')})"
+                bullet = f"* 🆕 **{rec}** {tag} — {_fmt_usd(amt)}{burn_part} · {pop} · [USAspending]({url}){tech}"
+                active_deltas.append({
+                    "impact_usd": amt,
+                    "sort_amt": amt,
+                    "bullet": bullet,
+                    "kind": "new",
+                    "rec": rec,
+                    "row": r,
+                })
+                new_cnt += 1
+        else:
+            old_amt = float(old.get("award_amount") or 0)
+            old_status = old.get("status", "")
+            new_status = r.get("status", "")
+            if old_status == "Active" and new_status != "Active":
+                expired_deltas.append({"award_amount": amt, "rec": rec, "tag": tag, "pop": pop, "url": url})
+            elif new_status == "Active" and (abs(amt - old_amt) >= 1000 or r.get("end_date", "") != old.get("end_date", "")):
+                delta_usd = amt - old_amt
+                diff_m = _fmt_signed_usd(delta_usd)
+                bullet = f"* 📈 **{rec}** {tag} — Modified ({diff_m} → {_fmt_usd(amt)}, {pop}) · [USAspending]({url}){tech}"
+                active_deltas.append({
+                    "impact_usd": abs(delta_usd),
+                    "sort_amt": amt,
+                    "bullet": bullet,
+                    "kind": "mod",
+                    "rec": rec,
+                    "row": r,
+                    "diff": delta_usd,
+                })
+                mod_cnt += 1
+
+    for m in manual_awards:
+        m_key = _manual_award_key(m)
+        if m_key and m_key in known_manual_ids:
+            continue
+        if m_key:
+            reported_manual_ids.add(m_key)
+        rec = sanitize_slack_text(str(m.get("recipient") or ""))
+        amt = float(m.get("amount_usd") or 0)
+        amt_str = _fmt_usd(amt)
+        aid = sanitize_slack_text(str(m.get("award_id") or ""))
+        desc = sanitize_slack_text(str(m.get("summary") or ""))
+        url = str(m.get("url") or "").strip()
+        src_label = sanitize_slack_text(str(m.get("source_label") or "DoD"))
+        link_part = f" · [{src_label}]({url})" if url.startswith("https://") else ""
+        id_part = f" (`{aid}`)" if aid else ""
+        bullet = f"* 🆕 **{rec}**{id_part} — {amt_str} · {desc}{link_part}"
+        active_deltas.append({
+            "impact_usd": amt,
+            "sort_amt": amt,
+            "bullet": bullet,
+            "kind": "manual",
+            "rec": rec,
+            "row": m,
+        })
+        new_cnt += 1
+
+    active_deltas.sort(key=lambda x: (x["impact_usd"], x["sort_amt"]), reverse=True)
+    return active_deltas, expired_deltas, new_cnt, mod_cnt, reported_manual_ids
+
+
+def _format_prime_bullet(r: dict) -> str:
+    rec = _clean_company(r.get("recipient_name", ""))
+    tag = r.get("sector_tag") or "[Base Ops]"
+    amt = _fmt_usd(r.get("award_amount", ""))
+    burn = _fmt_burn(r.get("est_monthly_burn_usd", ""))
+    burn_part = f" ({burn})" if burn else ""
+    pop = f"thru {_short_ym(r.get('end_date', ''))}" if r.get("end_date") else ""
+    tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""), include_milcon=False)
+    return f"* **{rec}** {tag} — {amt}{burn_part} · {pop} · [USAspending]({r.get('usaspending_url')}){tech}"
+
+
+def _format_sub_bullet(r: dict, fallback_url: str, *, is_new: bool = False) -> str:
+    prefix = "🆕 " if is_new else ""
+    sub_name = _clean_company(r.get("sub_awardee_name", ""))
+    prime_name = _clean_company(r.get("prime_recipient_name", ""))
+    amt = _fmt_usd(r.get("sub_award_amount", ""))
+    dt = _short_ym(r.get("sub_award_date", ""))
+    url = r.get("prime_usaspending_url") or fallback_url
+    tech = _tech_flag(r.get("sub_awardee_name", ""), r.get("description", ""))
+    return f"* {prefix}**{sub_name}** — {amt} from _{prime_name}_ ({dt}) · [Prime Award]({url}){tech}"
+
+
+def _format_sam_bullet(r: dict, *, is_new: bool = False) -> str:
+    prefix = "🆕 " if is_new else ""
+    sol = f" (`{r['solicitation_number']}`)" if r.get("solicitation_number") else ""
+    title = _truncate_clean(r.get("title") or "", 82)
+    ntype = r.get("notice_type") or "Notice"
+    amt = f" · **{_fmt_usd(r['award_amount'])}**" if r.get("award_amount") else ""
+    tech = _tech_flag(r.get("title", ""), naics=r.get("naics_code", ""))
+    return f"* {prefix}**{title}**{sol} — {ntype}{amt} · [SAM.gov]({r.get('sam_url')}){tech}"
+
+
+def _build_key_takeaways(
+    *,
+    is_baseline: bool,
+    ttm_usd_str: str,
+    ttm_month: str,
+    yoy_str: str,
+    local_share_str: str,
+    active_contracts: list[dict],
+    active_backlog: float,
+    active_burn_total: float,
+    sector_stats: dict[str, dict[str, float | int]],
+    active_prime_deltas: list[dict],
+    expired_prime_deltas: list[dict],
+    subawards: list[dict],
+    sub_total: float,
+    new_subs: list[dict],
+    sam_opps: list[dict],
+    new_sam: list[dict],
+    adv_mfg_signals: list[dict],
+    known_adv_mfg: set[str],
+) -> list[str]:
+    """Build 4 concise, economist-ready bullets summarizing macro TTM, prime movers, local capture, and pipeline."""
+    bullets: list[str] = []
+
+    if ttm_usd_str != "N/A":
+        bullets.append(
+            f"- **Macro Trajectory:** Mature TTM DoD obligations through {ttm_month} total **{ttm_usd_str} ({yoy_str})** "
+            f"with a **{local_share_str} local-prime share**; active HI-sited prime backlog stands at "
+            f"**{_fmt_usd(active_backlog) or '$0.0M'}** across **{len(active_contracts)}** contracts "
+            f"(~**{_fmt_burn(active_burn_total) or '$0.00M/mo'}** indicative burn)."
+        )
+    else:
+        bullets.append(
+            f"- **Active Backlog:** **{len(active_contracts)}** active HI-sited prime contracts represent "
+            f"**{_fmt_usd(active_backlog) or '$0.0M'}** in multi-year backlog (~**{_fmt_burn(active_burn_total) or '$0.00M/mo'}** indicative burn)."
+        )
+
+    if is_baseline:
+        if sector_stats:
+            top_tag, top_st = max(sector_stats.items(), key=lambda kv: kv[1]["amt"])
+            top_share = (top_st["amt"] / active_backlog * 100.0) if active_backlog else 0.0
+            bullets.append(
+                f"- **Sector Concentration:** **{top_tag}** accounts for **{top_share:.1f}%** ({_fmt_usd(top_st['amt'])}) "
+                f"of active HI backlog across {top_st['count']} contracts."
+            )
+    else:
+        new_or_manual = sum(1 for x in active_prime_deltas if x["kind"] in ("new", "manual"))
+        mod_only = sum(1 for x in active_prime_deltas if x["kind"] == "mod")
+        exp_cnt = len(expired_prime_deltas)
+        exp_usd = sum(float(x.get("award_amount") or 0) for x in expired_prime_deltas)
+        driver_parts: list[str] = []
+        for item in active_prime_deltas[:2]:
+            if item["kind"] in ("new", "manual"):
+                driver_parts.append(f"{item['rec']} ({_fmt_usd(item['impact_usd'])} new)")
+            else:
+                driver_parts.append(f"{item['rec']} ({_fmt_signed_usd(item['diff'])} mod)")
+        driver_str = f"; top movers: {', '.join(driver_parts)}" if driver_parts else ""
+        bullets.append(
+            f"- **Prime Portfolio Activity:** {len(active_prime_deltas)} active prime changes "
+            f"({new_or_manual} new, {mod_only} mods) and {exp_cnt} expirations ({_fmt_usd(exp_usd) or '$0.0M'}){driver_str}."
+        )
+
+    if subawards:
+        sorted_subs = sorted(subawards, key=lambda r: float(r.get("sub_award_amount") or 0), reverse=True)
+        lead_sub = new_subs[0] if (not is_baseline and new_subs) else sorted_subs[0]
+        lead_lbl = "latest new award: " if (not is_baseline and new_subs) else "largest: "
+        bullets.append(
+            f"- **Local Sub-Award Capture:** Trailing 180-day HI sub-awards (≥ $500K) total **{_fmt_usd(sub_total)}** "
+            f"across **{len(subawards)}** awards ({lead_lbl}{_clean_company(lead_sub.get('sub_awardee_name', ''))} at "
+            f"{_fmt_usd(lead_sub.get('sub_award_amount', ''))})."
+        )
+    else:
+        bullets.append("- **Local Sub-Award Capture:** No trailing 180-day HI sub-awards ≥ $500K recorded.")
+
+    ranked_sam = sorted(sam_opps, key=_sam_signal_score, reverse=True)
+    sam_names = ", ".join(_truncate_clean(r.get("title") or "", 48) for r in ranked_sam[:2])
+    sam_detail = f" (led by {sam_names})" if sam_names else ""
+    new_adv_cnt = len(adv_mfg_signals) if is_baseline else sum(1 for r in adv_mfg_signals if _adv_mfg_key(r) not in known_adv_mfg)
+    bullets.append(
+        f"- **Pipeline & Industrial Base:** **{len(sam_opps)}** open major SAM.gov notices{sam_detail}; "
+        f"**{len(adv_mfg_signals)}** shipyard/advanced-manufacturing partnership signals tracked ({new_adv_cnt} new this run)."
+    )
+    return bullets
+
+
+def _build_findings_md(
+    *,
+    issue_num: int,
+    today_str: str,
+    week_label: str,
+    is_baseline: bool,
+    prev_state: dict | None,
+    ttm_info: dict,
+    active_contracts: list[dict],
+    non_hi_aor_active: list[dict],
+    expired_contracts: list[dict],
+    active_backlog: float,
+    non_hi_aor_total: float,
+    subawards: list[dict],
+    sub_total: float,
+    sam_opps: list[dict],
+    open_sam_total: int,
+    adv_mfg_signals: list[dict],
+    active_prime_deltas: list[dict],
+    expired_prime_deltas: list[dict],
+    new_subs: list[dict],
+    new_sam: list[dict],
+    known_adv_mfg: set[str],
+    csv_urls: tuple[str, str, str, str, str],
+) -> str:
+    """Build pure weekly data & narrative markdown for outputs/weekly_findings/YYYY-MM-DD_findings.md."""
+    AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL, _, ADV_MFG_CSV_URL = csv_urls
+    ttm_usd_str = _fmt_usd(ttm_info["ttm_net_usd"]) if ttm_info.get("ttm_net_usd") else "N/A"
+    yoy_val = float(ttm_info.get("ttm_yoy_pct") or 0)
+    yoy_str = f"{'+' if yoy_val >= 0 else ''}{yoy_val:.1f}% YoY"
+    ttm_month = ttm_info.get("month") or "N/A"
+    local_share_str = f"{float(ttm_info.get('ttm_local_share_pct') or 0):.1f}%"
+    active_burn_total = sum(float(r.get("est_monthly_burn_usd") or 0) for r in active_contracts)
+
+    sector_stats: dict[str, dict[str, float | int]] = {}
+    for r in active_contracts:
+        tag = r.get("sector_tag") or "[Base Ops]"
+        bucket = sector_stats.setdefault(tag, {"count": 0, "amt": 0.0, "burn": 0.0})
+        bucket["count"] += 1
+        bucket["amt"] += float(r.get("award_amount") or 0)
+        bucket["burn"] += float(r.get("est_monthly_burn_usd") or 0)
+
+    takeaways = _build_key_takeaways(
+        is_baseline=is_baseline,
+        ttm_usd_str=ttm_usd_str,
+        ttm_month=ttm_month,
+        yoy_str=yoy_str,
+        local_share_str=local_share_str,
+        active_contracts=active_contracts,
+        active_backlog=active_backlog,
+        active_burn_total=active_burn_total,
+        sector_stats=sector_stats,
+        active_prime_deltas=active_prime_deltas,
+        expired_prime_deltas=expired_prime_deltas,
+        subawards=subawards,
+        sub_total=sub_total,
+        new_subs=new_subs,
+        sam_opps=sam_opps,
+        new_sam=new_sam,
+        adv_mfg_signals=adv_mfg_signals,
+        known_adv_mfg=known_adv_mfg,
+    )
+
+    lines: list[str] = [
+        f"# UHERO DoD Intel — Weekly Findings ({today_str}, Issue #{issue_num})",
+        "",
+        f"**Coverage Window:** Week of {week_label}",
+        "",
+        "## Key Takeaways",
+        "",
+        *takeaways,
+        "",
+        "## Executive Summary",
+        "",
+        f"- **Mature TTM Net Obligations (thru {ttm_month}):** {ttm_usd_str} ({yoy_str})",
+        f"- **TTM Local-Prime Share:** {local_share_str}",
+    ]
+    if is_baseline or not prev_state:
+        lines.append(
+            f"- **Active Hawaiʻi Prime Portfolio:** {len(active_contracts)} active contracts "
+            f"({_fmt_usd(active_backlog)} active backlog; {_fmt_burn(active_burn_total) or '$0.00M/mo'} indicative burn)"
+        )
+    else:
+        prev_cnt = int(prev_state.get("active_contracts", 0))
+        prev_backlog = float(prev_state.get("active_backlog_usd", prev_state.get("active_obligated_usd", 0)))
+        d_cnt = len(active_contracts) - prev_cnt
+        d_obl = active_backlog - prev_backlog
+        cnt_delta = f" ({'+' if d_cnt >= 0 else ''}{d_cnt} vs. {prev_state.get('last_run_date', 'prior')})" if d_cnt != 0 else ""
+        lines.append(
+            f"- **Active Hawaiʻi Prime Portfolio:** {len(active_contracts)} active contracts{cnt_delta} · "
+            f"{_fmt_usd(active_backlog)} active backlog ({_fmt_signed_usd(d_obl)}) · "
+            f"{_fmt_burn(active_burn_total) or '$0.00M/mo'} indicative burn"
+        )
+    lines.extend([
+        f"- **Filtered Non-HI / Closeout Rows:** {len(non_hi_aor_active)} off-island Pacific AOR contracts "
+        f"({_fmt_usd(non_hi_aor_total) or '$0.0M'}) excluded from HI backlog; {len(expired_contracts)} expired closeout mods filtered",
+        f"- **Trailing 180-Day Local Sub-Awards (≥ $500K):** {len(subawards)} sub-awards totaling {_fmt_usd(sub_total) or '$0.0M'}",
+        f"- **Open Major SAM.gov Notices:** {len(sam_opps)} major signals (out of {open_sam_total} open HI DoD notices)",
+        f"- **Advanced Manufacturing & Shipyard Signals:** {len(adv_mfg_signals)} tracked signals",
+        "",
+        "## Sector Breakdown (Active Hawaiʻi Prime Contracts)",
+        "",
+        "| Sector | Active Contracts | Total Obligated | Share of Backlog | Est. Monthly Burn |",
+        "|---|---:|---:|---:|---:|",
+    ])
+
+    for tag, st in sorted(sector_stats.items(), key=lambda kv: kv[1]["amt"], reverse=True):
+        share = (st["amt"] / active_backlog * 100.0) if active_backlog else 0.0
+        lines.append(
+            f"| {tag} | {st['count']} | {_fmt_usd(st['amt'])} | {share:.1f}% | {_fmt_burn(st['burn']) or '$0.00M/mo'} |"
+        )
+    lines.append(
+        f"| **Total** | **{len(active_contracts)}** | **{_fmt_usd(active_backlog) or '$0.0M'}** | **100.0%** | **{_fmt_burn(active_burn_total) or '$0.00M/mo'}** |"
+    )
+
+    lines.extend(["", "## Top 10 Active Hawaiʻi Prime Contracts", ""])
+    sorted_active = sorted(active_contracts, key=lambda r: float(r.get("award_amount") or 0), reverse=True)
+    if sorted_active:
+        for idx, r in enumerate(sorted_active[:10], start=1):
+            local_flag = "HI Prime" if str(r.get("is_local_prime", "")).lower() == "true" else "Non-HI Prime"
+            lines.append(f"{idx}. {_format_prime_bullet(r)[2:]} · {local_flag}")
+    else:
+        lines.append("_No active Hawaiʻi prime contracts found._")
+
+    if not is_baseline:
+        lines.extend(["", "## Week-over-Week Prime Contract Changes", ""])
+        if active_prime_deltas or expired_prime_deltas:
+            for item in active_prime_deltas:
+                lines.append(item["bullet"])
+            for exp in expired_prime_deltas:
+                lines.append(
+                    f"* ⏹️ **{exp['rec']}** {exp['tag']} — Expired ({_fmt_usd(exp['award_amount'])}, {exp['pop']}) · [USAspending]({exp['url']})"
+                )
+        else:
+            lines.append(f"_No prime contract changes since prior snapshot._ ([Primes CSV]({AWARDS_CSV_URL}))")
+
+    lines.extend(["", "## Local Hawaiʻi Sub-Awards (Trailing 180 Days, ≥ $500K)", ""])
+    sorted_subs = sorted(subawards, key=lambda r: float(r.get("sub_award_amount") or 0), reverse=True)
+    new_sub_keys = {r.get("subaward_key") for r in new_subs}
+    if sorted_subs:
+        for r in sorted_subs:
+            lines.append(_format_sub_bullet(r, SUBAWARDS_CSV_URL, is_new=(not is_baseline and r.get("subaward_key") in new_sub_keys)))
+    else:
+        lines.append(f"_No trailing 180-day local sub-awards ≥ $500K._ ([Subs CSV]({SUBAWARDS_CSV_URL}))")
+
+    lines.extend(["", "## Open Major SAM.gov Pipeline", ""])
+    ranked_sam = sorted(sam_opps, key=_sam_signal_score, reverse=True)
+    new_sam_ids = {r.get("notice_id") for r in new_sam}
+    if ranked_sam:
+        for r in ranked_sam:
+            lines.append(_format_sam_bullet(r, is_new=(not is_baseline and r.get("notice_id") in new_sam_ids)))
+    else:
+        lines.append(f"_No open major SAM.gov notices._ ([SAM CSV]({SAM_CSV_URL}))")
+
+    lines.extend(["", "## Advanced Manufacturing & Shipyard Partnerships", ""])
+    if adv_mfg_signals:
+        for r in adv_mfg_signals:
+            is_new_sig = (not is_baseline) and (_adv_mfg_key(r) not in known_adv_mfg)
+            lines.append(_format_adv_mfg_bullet(r, ADV_MFG_CSV_URL, is_new=is_new_sig))
+    else:
+        lines.append(f"_No qualitative advanced manufacturing signals logged._ ([Adv Mfg CSV]({ADV_MFG_CSV_URL}))")
+
+    lines.append("")
+    return "\n".join(lines)
+
+
+def generate_brief_bundle(repo_root: Path, mode: str = "auto") -> tuple[str, str, dict]:
+    """Generate (slack_brief_md, weekly_findings_md, new_state) from current CSVs."""
+    today = datetime.now(HST_TZ)
     today_str = today.strftime("%Y-%m-%d")
     week_label = f"{(today - timedelta(days=6)).strftime('%b %d')}–{today.strftime('%b %d, %Y')}"
-    AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL, MONTHLY_CSV_URL, ADV_MFG_CSV_URL = _get_csv_urls(repo_root)
+    csv_urls = _get_csv_urls(repo_root)
+    AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL, MONTHLY_CSV_URL, ADV_MFG_CSV_URL = csv_urls
+    METHODOLOGY_URL, FINDINGS_URL = _get_doc_urls(repo_root, today_str)
 
     _warn_stale_csvs(repo_root)
 
@@ -460,9 +835,11 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     all_subawards = load_csv_rows(repo_root / "data" / "hawaii_dod_subawards.csv")
     all_sam_opps = load_csv_rows(repo_root / "data" / "hawaii_sam_opps.csv")
     adv_mfg_signals = _load_adv_mfg_signals(repo_root)
+
     subaward_cutoff_str = (today - timedelta(days=SUBAWARD_LOOKBACK_DAYS)).strftime("%Y-%m-%d")
     subawards = [r for r in all_subawards if _is_recent_subaward(r, subaward_cutoff_str)]
-    sam_opps = [r for r in all_sam_opps if _is_open_sam_notice(r, today_str)]
+    open_sam_opps = dedup_sam_notices([r for r in all_sam_opps if _is_open_sam_notice(r, today_str)])
+    sam_opps = [r for r in open_sam_opps if is_major_signal(r)]
     ttm_info = _load_latest_mature_ttm(repo_root)
 
     state_path = repo_root / "data" / "brief_state.json"
@@ -476,12 +853,16 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
             f"(prime scope comparison vs. Issue #{prev_state.get('issue_number')} may reflect window change)."
         )
 
-    active_contracts = [
-        r for r in awards
-        if r.get("award_category") == "Contract"
-        and r.get("status") == "Active"
-        and not _is_non_hi_aor(r)
-    ]
+    active_contracts = sorted(
+        [
+            r for r in awards
+            if r.get("award_category") == "Contract"
+            and r.get("status") == "Active"
+            and not _is_non_hi_aor(r)
+        ],
+        key=lambda r: float(r.get("award_amount") or 0),
+        reverse=True,
+    )
     non_hi_aor_active = [
         r for r in awards
         if r.get("award_category") == "Contract"
@@ -496,263 +877,191 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
     non_hi_aor_total = sum(float(r.get("award_amount") or 0) for r in non_hi_aor_active)
     sub_total = sum(float(r.get("sub_award_amount") or 0) for r in subawards)
 
-    ttm_usd_str = _fmt_usd(ttm_info["ttm_net_usd"]) if ttm_info["ttm_net_usd"] else "N/A"
-    yoy_val = ttm_info["ttm_yoy_pct"]
-    yoy_str = f"{'+' if yoy_val >= 0 else ''}{yoy_val:.1f}% YoY"
-    ttm_month = ttm_info["month"] or "N/A"
-    local_share_str = f"{ttm_info['ttm_local_share_pct']:.1f}%"
-
     issue_num = 1 if is_baseline else prev_state["issue_number"] + 1
-    lines: list[str] = []
+    known_manual_ids = set(prev_state.get("manual_award_ids", [])) if prev_state else set()
+    known_subs = set(prev_state.get("subaward_keys", [])) if prev_state else set()
+    known_sam = set(prev_state.get("sam_ids", [])) if prev_state else set()
+    known_adv_mfg = set(prev_state.get("adv_mfg_signal_ids", [])) if prev_state else set()
 
+    if is_baseline:
+        active_prime_deltas: list[dict] = []
+        expired_prime_deltas: list[dict] = []
+        new_cnt = 0
+        mod_cnt = 0
+        reported_manual_ids = set(known_manual_ids)
+        new_subs = list(subawards)
+        new_sam = list(sam_opps)
+        new_adv_mfg = list(adv_mfg_signals)
+    else:
+        active_prime_deltas, expired_prime_deltas, new_cnt, mod_cnt, reported_manual_ids = _collect_prime_deltas(
+            awards,
+            _load_manual_awards(repo_root),
+            prev_state.get("awards", {}),
+            known_manual_ids,
+        )
+        new_subs = [r for r in subawards if r.get("subaward_key") not in known_subs]
+        new_sam = [r for r in sam_opps if r.get("notice_id") not in known_sam]
+        new_adv_mfg = [r for r in adv_mfg_signals if _adv_mfg_key(r) not in known_adv_mfg]
+
+    new_subs.sort(key=lambda r: float(r.get("sub_award_amount") or 0), reverse=True)
+    new_sam.sort(key=_sam_signal_score, reverse=True)
+
+    # Build concise Slack brief
+    lines: list[str] = []
     if is_baseline:
         lines.append(f"# 🏝️ UHERO DoD Intel — Issue #{issue_num} (Baseline)")
         lines.append(
-            f"**Week of {week_label}** · "
-            f"**TTM Net Obligations: {ttm_usd_str}** (mature thru {ttm_month}) · "
-            f"**Local-Prime Share: {local_share_str}** · "
-            f"**{len(active_contracts)} Active Primes** ({_fmt_usd(active_backlog)} active multi-year backlog) · "
-            f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · "
-            f"[SAM CSV]({SAM_CSV_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL}) · "
-            f"[Adv Mfg CSV]({ADV_MFG_CSV_URL})"
+            f"**Week of {week_label}:** {len(active_contracts)} active primes · "
+            f"{len(subawards)} local sub-awards · {len(sam_opps)} major SAM.gov bids · "
+            f"{len(adv_mfg_signals)} adv-mfg signals · [Detailed Breakdown]({FINDINGS_URL})"
         )
     else:
-        prev_num = prev_state["issue_number"]
-        prev_date = prev_state.get("last_run_date", "prior run")
-        d_count = len(active_contracts) - int(prev_state.get("active_contracts", 0))
-        prev_backlog = float(prev_state.get("active_backlog_usd", prev_state.get("active_obligated_usd", 0)))
-        d_obl = active_backlog - prev_backlog
-        cnt_delta = f" ({'+' if d_count >= 0 else ''}{d_count})" if d_count != 0 else ""
-
-        lines.append(f"# 🏝️ UHERO DoD Intel — Issue #{issue_num} (Update vs. Issue #{prev_num})")
+        prime_change_cnt = len(active_prime_deltas) + len(expired_prime_deltas)
+        lines.append(f"# 🏝️ UHERO DoD Intel — Issue #{issue_num}")
         lines.append(
-            f"**Week of {week_label}** · "
-            f"**TTM Net Obligations: {ttm_usd_str}** (mature thru {ttm_month}) · "
-            f"**Local-Prime Share: {local_share_str}** · "
-            f"vs. Issue #{prev_num} ({prev_date}): "
-            f"**{len(active_contracts)} Active Primes{cnt_delta}** ({_fmt_usd(active_backlog)} active multi-year backlog, {_fmt_signed_usd(d_obl)})"
+            f"**Week of {week_label}:** {prime_change_cnt} significant prime changes · "
+            f"{len(new_subs)} local sub-awards · {len(new_sam)} major SAM.gov bids · "
+            f"{len(new_adv_mfg)} adv-mfg signals · [Detailed Breakdown]({FINDINGS_URL})"
         )
 
-    lines.append("")
-    lines.append("---")
-    lines.append("")
+    lines.extend(["", "---", ""])
+    empty_csv_links: list[str] = []
 
-    known_manual_ids = set(prev_state.get("manual_award_ids", [])) if prev_state else set()
-    reported_manual_ids = set(known_manual_ids)
-
-    # Section 1: Prime DoD Awards (>= $1M)
+    # Section 1: Primes
     if is_baseline:
-        lines.append("### 1. Active DoD Prime Contracts (≥ $1M)")
-        major_active = [r for r in active_contracts if float(r.get("award_amount") or 0) >= 10_000_000]
-        mid_active = [r for r in active_contracts if float(r.get("award_amount") or 0) < 10_000_000]
-        shown_major = major_active[:15]
-        rest_major = major_active[15:]
-
-        for r in shown_major:
-            rec = _clean_company(r.get("recipient_name", ""))
-            tag = r.get("sector_tag") or "[Base Ops]"
-            amt = _fmt_usd(r.get("award_amount", ""))
-            burn = _fmt_burn(r.get("est_monthly_burn_usd", ""))
-            burn_part = f" ({burn})" if burn else ""
-            pop = f"thru {_short_ym(r.get('end_date', ''))}" if r.get("end_date") else ""
-            tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""), include_milcon=False)
-            lines.append(f"* **{rec}** {tag} — {amt}{burn_part} · {pop} · [USAspending]({r.get('usaspending_url')}){tech}")
-
-        if rest_major or mid_active:
-            rest_parts = []
-            if rest_major:
-                rest_obl = sum(float(r.get("award_amount") or 0) for r in rest_major)
-                rest_parts.append(f"**{len(rest_major)} more ≥$10M primes** ({_fmt_usd(rest_obl)})")
-            if mid_active:
-                mid_obl = sum(float(r.get("award_amount") or 0) for r in mid_active)
-                mid_burn = sum(float(r.get("est_monthly_burn_usd") or 0) for r in mid_active)
-                rest_parts.append(f"**{len(mid_active)} mid-tier $1M–$10M primes** ({_fmt_usd(mid_obl)}, {_fmt_burn(mid_burn)})")
-            lines.append(f"* _Plus {' and '.join(rest_parts)} in_ [Primes CSV]({AWARDS_CSV_URL})")
-    else:
-        prev_num = prev_state["issue_number"]
-        prev_date = prev_state.get("last_run_date", "last issue")
-        prev_awards = prev_state.get("awards", {})
-        lines.append(f"### 1. Prime Contract Changes (≥ $1M, Since Issue #{prev_num})")
-
-        award_deltas: list[str] = []
-        for r in awards:
-            if _is_non_hi_aor(r):
-                continue
-            aid = r.get("award_id", "")
-            dedup_key = award_dedup_key(r)
-            rec = _clean_company(r.get("recipient_name", ""))
-            tag = r.get("sector_tag") or "[Base Ops]"
-            amt = float(r.get("award_amount") or 0)
-            burn = _fmt_burn(r.get("est_monthly_burn_usd", ""))
-            pop = f"thru {_short_ym(r.get('end_date', ''))}" if r.get("end_date") else ""
-            url = r.get("usaspending_url", "")
-            tech = _tech_flag(r.get("description", ""), r.get("recipient_name", ""), include_milcon=False)
-
-            # Support both award_dedup_key and legacy Issue #3 award_id keys
-            old = prev_awards.get(dedup_key) or prev_awards.get(aid)
-            if old is None:
-                if r.get("status") == "Active" or r.get("award_category") == "IDV":
-                    burn_part = f" ({burn})" if burn else f" ({r.get('award_category', 'Award')})"
-                    award_deltas.append(
-                        f"* 🆕 **{rec}** {tag} — {_fmt_usd(amt)}{burn_part} · {pop} · [USAspending]({url}){tech}"
-                    )
-            else:
-                old_amt = float(old.get("award_amount") or 0)
-                old_status = old.get("status", "")
-                new_status = r.get("status", "")
-                if old_status == "Active" and new_status != "Active":
-                    award_deltas.append(
-                        f"* ⏹️ **{rec}** {tag} — Expired ({pop}, removed from active burn) · [USAspending]({url})"
-                    )
-                elif abs(amt - old_amt) >= 1000 or r.get("end_date", "") != old.get("end_date", ""):
-                    diff_m = _fmt_signed_usd(amt - old_amt)
-                    award_deltas.append(
-                        f"* 📈 **{rec}** {tag} — Modified ({diff_m} → {_fmt_usd(amt)}, {pop}) · [USAspending]({url}){tech}"
-                    )
-
-        manual_awards = _load_manual_awards(repo_root)
-        for m in manual_awards:
-            m_key = _manual_award_key(m)
-            if m_key and m_key in known_manual_ids:
-                continue
-            if m_key:
-                reported_manual_ids.add(m_key)
-            rec = sanitize_slack_text(str(m.get("recipient") or ""))
-            amt_str = _fmt_usd(m.get("amount_usd", ""))
-            aid = sanitize_slack_text(str(m.get("award_id") or ""))
-            desc = sanitize_slack_text(str(m.get("summary") or ""))
-            url = str(m.get("url") or "").strip()
-            src_label = sanitize_slack_text(str(m.get("source_label") or "DoD"))
-            link_part = f" · [{src_label}]({url})" if url.startswith("https://") else ""
-            id_part = f" (`{aid}`)" if aid else ""
-            award_deltas.append(f"* 🆕 **{rec}**{id_part} — {amt_str} · {desc}{link_part}")
-
-        if award_deltas:
-            lines.extend(award_deltas[:MAX_DELTA_AWARDS])
-            if len(award_deltas) > MAX_DELTA_AWARDS:
+        if active_contracts:
+            lines.append(f"### 1. [Primes]({AWARDS_CSV_URL}) ({len(active_contracts)} active, {_fmt_usd(active_backlog)})")
+            for r in active_contracts[:MAX_SLACK_BULLETS]:
+                lines.append(_format_prime_bullet(r))
+            if len(active_contracts) > MAX_SLACK_BULLETS:
+                rest_obl = sum(float(r.get("award_amount") or 0) for r in active_contracts[MAX_SLACK_BULLETS:])
                 lines.append(
-                    f"* _Plus {len(award_deltas) - MAX_DELTA_AWARDS} more prime changes in_ [Primes CSV]({AWARDS_CSV_URL})"
+                    f"* _+{len(active_contracts) - MAX_SLACK_BULLETS} more in [Primes CSV]({AWARDS_CSV_URL}) totaling {_fmt_usd(rest_obl)}_"
                 )
+            lines.append("")
         else:
-            lines.append(f"* No new ≥ $1M awards, modifications, or expirations since Issue #{prev_num} ({prev_date}).")
-
-    lines.append("")
-
-    # Section 2: Local HI Sub-Awards (>= $500K, Qualitative Local-Capture Signal)
-    if is_baseline:
-        lines.append("### 2. Local HI Sub-Awards (≥ $500K Qualitative Local-Capture Signal)")
-        for r in subawards[:6]:
-            sub_name = _clean_company(r.get("sub_awardee_name", ""))
-            prime_name = _clean_company(r.get("prime_recipient_name", ""))
-            amt = _fmt_usd(r.get("sub_award_amount", ""))
-            dt = _short_ym(r.get("sub_award_date", ""))
-            url = r.get("prime_usaspending_url") or SUBAWARDS_CSV_URL
-            tech = _tech_flag(r.get("sub_awardee_name", ""), r.get("description", ""))
-            lines.append(f"* **{sub_name}** — {amt} from _{prime_name}_ ({dt}) · [Prime Award]({url}){tech}")
-        if len(subawards) > 6:
-            lines.append(
-                f"* _Plus {len(subawards) - 6} more HI sub-awards ({len(subawards)} total = {_fmt_usd(sub_total)}) in_ [Subs CSV]({SUBAWARDS_CSV_URL})"
-            )
+            empty_csv_links.append(f"[Primes CSV]({AWARDS_CSV_URL})")
     else:
-        prev_num = prev_state["issue_number"]
-        prev_date = prev_state.get("last_run_date", "last issue")
-        known_subs = set(prev_state.get("subaward_keys", []))
-        lines.append(f"### 2. New Local HI Sub-Awards (≥ $500K, Since Issue #{prev_num})")
-        new_subs = [r for r in subawards if r.get("subaward_key") not in known_subs]
-        if new_subs:
-            for r in new_subs[:6]:
-                sub_name = _clean_company(r.get("sub_awardee_name", ""))
-                prime_name = _clean_company(r.get("prime_recipient_name", ""))
-                amt = _fmt_usd(r.get("sub_award_amount", ""))
-                dt = _short_ym(r.get("sub_award_date", ""))
-                url = r.get("prime_usaspending_url") or SUBAWARDS_CSV_URL
-                tech = _tech_flag(r.get("sub_awardee_name", ""), r.get("description", ""))
-                lines.append(f"* 🆕 **{sub_name}** — {amt} from _{prime_name}_ ({dt}) · [Prime Award]({url}){tech}")
+        if active_prime_deltas or expired_prime_deltas:
+            delta_parts: list[str] = []
+            if new_cnt:
+                delta_parts.append(f"+{new_cnt} new")
+            if mod_cnt:
+                delta_parts.append(f"{mod_cnt} mod")
+            if expired_prime_deltas:
+                delta_parts.append(f"-{len(expired_prime_deltas)} expired")
+            lines.append(f"### 1. [Primes]({AWARDS_CSV_URL}) ({', '.join(delta_parts)})")
+            for item in active_prime_deltas[:MAX_SLACK_BULLETS]:
+                lines.append(item["bullet"])
+            if len(active_prime_deltas) > MAX_SLACK_BULLETS:
+                rest_impact = sum(item["impact_usd"] for item in active_prime_deltas[MAX_SLACK_BULLETS:])
+                if rest_impact > 0:
+                    lines.append(
+                        f"* _+{len(active_prime_deltas) - MAX_SLACK_BULLETS} more in [Primes CSV]({AWARDS_CSV_URL}) totaling {_fmt_usd(rest_impact)}_"
+                    )
+                else:
+                    lines.append(
+                        f"* _+{len(active_prime_deltas) - MAX_SLACK_BULLETS} more in [Primes CSV]({AWARDS_CSV_URL})_"
+                    )
+            if expired_prime_deltas:
+                exp_total = sum(float(x.get("award_amount") or 0) for x in expired_prime_deltas)
+                exp_word = "contract" if len(expired_prime_deltas) == 1 else "contracts"
+                lines.append(
+                    f"* {len(expired_prime_deltas)} {exp_word} expired ({_fmt_usd(exp_total)} removed from active burn) · [Primes CSV]({AWARDS_CSV_URL})"
+                )
+            lines.append("")
         else:
-            lines.append(f"* No new ≥ $500K local sub-awards since Issue #{prev_num} ({prev_date}). ([Subs CSV]({SUBAWARDS_CSV_URL}))")
+            empty_csv_links.append(f"[Primes CSV]({AWARDS_CSV_URL})")
 
-    lines.append("")
-
-    # Section 3: SAM.gov Solicitations & Awards (Signal-Ranked)
-    if is_baseline:
-        lines.append("### 3. Active DoD Pipeline (SAM.gov High-Signal Bids & Notices)")
-        sam_ranked = sorted(sam_opps, key=_sam_signal_score, reverse=True)
-        shown = sam_ranked[:6]
-        for r in shown:
-            sol = f" (`{r['solicitation_number']}`)" if r.get("solicitation_number") else ""
-            title = _truncate_clean(r.get("title") or "", 82)
-            ntype = r.get("notice_type") or "Notice"
-            amt = f" · **{_fmt_usd(r['award_amount'])}**" if r.get("award_amount") else ""
-            tech = _tech_flag(r.get("title", ""), naics=r.get("naics_code", ""))
-            lines.append(f"* **{title}**{sol} — {ntype}{amt} · [SAM.gov]({r.get('sam_url')}){tech}")
-        remaining = max(len(sam_opps) - len(shown), 0)
-        if remaining:
-            lines.append(f"* _Plus {remaining} more active HI DoD notices in_ [SAM CSV]({SAM_CSV_URL})")
-    else:
-        prev_num = prev_state["issue_number"]
-        prev_date = prev_state.get("last_run_date", "last issue")
-        known_sam = set(prev_state.get("sam_ids", []))
-        lines.append(f"### 3. New SAM.gov Bids & Award Notices (Since Issue #{prev_num})")
-        new_sam = [r for r in sam_opps if r.get("notice_id") not in known_sam]
-        sam_ranked = sorted(new_sam, key=_sam_signal_score, reverse=True)
-        if sam_ranked:
-            for r in sam_ranked[:6]:
-                sol = f" (`{r['solicitation_number']}`)" if r.get("solicitation_number") else ""
-                title = _truncate_clean(r.get("title") or "", 82)
-                ntype = r.get("notice_type") or "Notice"
-                amt = f" · **{_fmt_usd(r['award_amount'])}**" if r.get("award_amount") else ""
-                tech = _tech_flag(r.get("title", ""), naics=r.get("naics_code", ""))
-                lines.append(f"* 🆕 **{title}**{sol} — {ntype}{amt} · [SAM.gov]({r.get('sam_url')}){tech}")
-            if len(new_sam) > 6:
-                lines.append(f"* _Plus {len(new_sam) - 6} more new notices in_ [SAM CSV]({SAM_CSV_URL})")
-        else:
-            lines.append(f"* No new Hawaiʻi DoD notices on SAM.gov since Issue #{prev_num} ({prev_date}). ([SAM CSV]({SAM_CSV_URL}))")
-
-    # Section 4: Advanced Manufacturing & Shipyard Partnerships (Non-Dollar Signals & Pilots)
-    if adv_mfg_signals:
-        lines.append("")
+    # Section 2: Subs
+    if new_subs:
         if is_baseline:
-            lines.append("### 4. Advanced Manufacturing & Shipyard Partnerships (Non-Dollar Signals & Pilots)")
-            for r in adv_mfg_signals[:6]:
-                lines.append(_format_adv_mfg_bullet(r, ADV_MFG_CSV_URL, is_new=False))
-            if len(adv_mfg_signals) > 6:
-                lines.append(f"* _Plus {len(adv_mfg_signals) - 6} more signals in_ [Adv Mfg CSV]({ADV_MFG_CSV_URL})")
+            lines.append(f"### 2. [Subs]({SUBAWARDS_CSV_URL}) ({len(new_subs)} recent, {_fmt_usd(sub_total)})")
         else:
-            prev_num = prev_state["issue_number"]
-            prev_date = prev_state.get("last_run_date", "last issue")
-            known_adv_mfg = set(prev_state.get("adv_mfg_signal_ids", []))
-            lines.append(f"### 4. Advanced Manufacturing & Shipyard Partnerships (Non-Dollar Signals & Pilots, Since Issue #{prev_num})")
-            new_adv_mfg = [r for r in adv_mfg_signals if _adv_mfg_key(r) not in known_adv_mfg]
-            if new_adv_mfg:
-                for r in new_adv_mfg[:6]:
-                    lines.append(_format_adv_mfg_bullet(r, ADV_MFG_CSV_URL, is_new=True))
-                if len(new_adv_mfg) > 6:
-                    lines.append(f"* _Plus {len(new_adv_mfg) - 6} more new signals in_ [Adv Mfg CSV]({ADV_MFG_CSV_URL})")
-            else:
-                lines.append(
-                    f"* No new advanced manufacturing or shipyard partnership signals since Issue #{prev_num} ({prev_date}). ([Adv Mfg CSV]({ADV_MFG_CSV_URL}))"
-                )
+            lines.append(f"### 2. [Subs]({SUBAWARDS_CSV_URL}) (+{len(new_subs)} new)")
+        for r in new_subs[:MAX_SLACK_BULLETS]:
+            lines.append(_format_sub_bullet(r, SUBAWARDS_CSV_URL, is_new=not is_baseline))
+        if len(new_subs) > MAX_SLACK_BULLETS:
+            rest_sub = sum(float(r.get("sub_award_amount") or 0) for r in new_subs[MAX_SLACK_BULLETS:])
+            lines.append(
+                f"* _+{len(new_subs) - MAX_SLACK_BULLETS} more in [Subs CSV]({SUBAWARDS_CSV_URL}) totaling {_fmt_usd(rest_sub)}_"
+            )
+        lines.append("")
+    else:
+        empty_csv_links.append(f"[Subs CSV]({SUBAWARDS_CSV_URL})")
 
-    lines.append("")
-    lines.append("---")
-    lines.append("")
-    fy23_str = _fmt_usd(ttm_info["fy23_usd"]) if ttm_info.get("fy23_usd") else "$4.03B"
-    fy24_str = _fmt_usd(ttm_info["fy24_usd"]) if ttm_info.get("fy24_usd") else "$5.76B"
-    aor_note = (
-        f"; {len(non_hi_aor_active)} off-island Pacific AOR/CONUS contracts ({_fmt_usd(non_hi_aor_total)}) excluded from HI backlog"
-        if non_hi_aor_active else ""
-    )
-    lines.append(
-        f"*Data: USAspending funding-agency DoD TTM mature thru {ttm_month} (110-day lag window; captures GSA 47QF; runs 10–15% above awarding-agency; "
-        f"aggregate monthly TTM series cannot text-filter descriptions, ~3.5% Pacific AOR ceiling; "
-        f"{len(expired_contracts)} expired closeouts filtered{aor_note}; monthly burn is an indicative run-rate, not cash outlay), "
-        f"Sub-Awards (180d FSRS qualitative local-capture signal, not a macro total), SAM.gov API · "
-        f"Benchmarks: OLDCC/DBEDT FY22 $3.24B & FY23 $3.63B (awarding-agency ties FY23 at $3.62B; FY21–FY22 awarding run 11–13% below OLDCC; "
-        f"funding-agency FY23 {fy23_str} & FY24 {fy24_str}); "
-        f"DBEDT local-prime range 44–55% (current TTM: {local_share_str}) · {today_str} · "
-        f"[Primes CSV]({AWARDS_CSV_URL}) · [Subs CSV]({SUBAWARDS_CSV_URL}) · "
-        f"[SAM CSV]({SAM_CSV_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL}) · "
-        f"[Adv Mfg CSV]({ADV_MFG_CSV_URL})*"
+    # Section 3: SAM (major signals only)
+    if new_sam:
+        if is_baseline:
+            lines.append(f"### 3. [SAM]({SAM_CSV_URL}) ({len(new_sam)} major open)")
+        else:
+            lines.append(f"### 3. [SAM]({SAM_CSV_URL}) (+{len(new_sam)} major)")
+        for r in new_sam[:MAX_SLACK_BULLETS]:
+            lines.append(_format_sam_bullet(r, is_new=not is_baseline))
+        if len(new_sam) > MAX_SLACK_BULLETS:
+            rest_sam_amt = sum(
+                float(r.get("award_amount") or 0)
+                for r in new_sam[MAX_SLACK_BULLETS:]
+                if r.get("award_amount")
+            )
+            if rest_sam_amt > 0:
+                lines.append(
+                    f"* _+{len(new_sam) - MAX_SLACK_BULLETS} more in [SAM CSV]({SAM_CSV_URL}) totaling {_fmt_usd(rest_sam_amt)}_"
+                )
+            else:
+                lines.append(f"* _+{len(new_sam) - MAX_SLACK_BULLETS} more major notices in [SAM CSV]({SAM_CSV_URL})_")
+        lines.append("")
+    else:
+        empty_csv_links.append(f"[SAM CSV]({SAM_CSV_URL})")
+
+    # Section 4: Adv Mfg
+    if adv_mfg_signals:
+        if new_adv_mfg:
+            if is_baseline:
+                lines.append(f"### 4. [Adv Mfg]({ADV_MFG_CSV_URL}) ({len(new_adv_mfg)} signals)")
+            else:
+                lines.append(f"### 4. [Adv Mfg]({ADV_MFG_CSV_URL}) (+{len(new_adv_mfg)} new)")
+            for r in new_adv_mfg[:MAX_SLACK_BULLETS]:
+                lines.append(_format_adv_mfg_bullet(r, ADV_MFG_CSV_URL, is_new=not is_baseline))
+            if len(new_adv_mfg) > MAX_SLACK_BULLETS:
+                lines.append(f"* _+{len(new_adv_mfg) - MAX_SLACK_BULLETS} more in [Adv Mfg CSV]({ADV_MFG_CSV_URL})_")
+            lines.append("")
+        else:
+            empty_csv_links.append(f"[Adv Mfg CSV]({ADV_MFG_CSV_URL})")
+
+    if empty_csv_links:
+        lines.append(f"_No major updates in {' / '.join(empty_csv_links)} this week._")
+        lines.append("")
+
+    lines.extend([
+        "---",
+        "",
+        f"*[Methodology]({METHODOLOGY_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL})*",
+    ])
+
+    findings_md = _build_findings_md(
+        issue_num=issue_num,
+        today_str=today_str,
+        week_label=week_label,
+        is_baseline=is_baseline,
+        prev_state=prev_state,
+        ttm_info=ttm_info,
+        active_contracts=active_contracts,
+        non_hi_aor_active=non_hi_aor_active,
+        expired_contracts=expired_contracts,
+        active_backlog=active_backlog,
+        non_hi_aor_total=non_hi_aor_total,
+        subawards=subawards,
+        sub_total=sub_total,
+        sam_opps=sam_opps,
+        open_sam_total=len(open_sam_opps),
+        adv_mfg_signals=adv_mfg_signals,
+        active_prime_deltas=active_prime_deltas,
+        expired_prime_deltas=expired_prime_deltas,
+        new_subs=new_subs,
+        new_sam=new_sam,
+        known_adv_mfg=known_adv_mfg,
+        csv_urls=csv_urls,
     )
 
     new_state = build_state_snapshot(
@@ -766,17 +1075,34 @@ def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
         lookback_days=PRIME_LOOKBACK_DAYS,
         adv_mfg_signals=adv_mfg_signals,
     )
-    return "\n".join(lines) + "\n", new_state
+    return "\n".join(lines) + "\n", findings_md, new_state
+
+
+def build_brief(repo_root: Path, mode: str = "auto") -> tuple[str, dict]:
+    """Generate concise Slack brief markdown and state snapshot dict."""
+    brief_md, _, new_state = generate_brief_bundle(repo_root, mode=mode)
+    return brief_md, new_state
+
+
+def build_findings_report(repo_root: Path, mode: str = "auto") -> str:
+    """Generate detailed weekly findings markdown."""
+    _, findings_md, _ = generate_brief_bundle(repo_root, mode=mode)
+    return findings_md
 
 
 def main():
     repo_root = Path(__file__).resolve().parent.parent
-    parser = argparse.ArgumentParser(description="Generate cumulative dollar-first Slack brief.")
+    parser = argparse.ArgumentParser(description="Generate concise Slack brief and detailed weekly findings report.")
     parser.add_argument("--mode", choices=["auto", "delta", "baseline"], default="auto")
     parser.add_argument(
         "--out",
         default=str(repo_root / "outputs" / "weekly_slack_brief.md"),
-        help="Output markdown path",
+        help="Output Slack markdown path",
+    )
+    parser.add_argument(
+        "--findings-out",
+        default="",
+        help="Optional override path for YYYY-MM-DD_findings.md",
     )
     parser.add_argument(
         "--save-state",
@@ -785,10 +1111,18 @@ def main():
     )
     args = parser.parse_args()
 
-    brief_md, new_state = build_brief(repo_root, mode=args.mode)
+    brief_md, findings_md, new_state = generate_brief_bundle(repo_root, mode=args.mode)
     out_path = Path(args.out)
     atomic_write_text(out_path, brief_md)
     print(f"Generated Issue #{new_state['issue_number']} brief at {out_path}")
+
+    findings_path = (
+        Path(args.findings_out)
+        if args.findings_out
+        else repo_root / "outputs" / "weekly_findings" / f"{new_state['last_run_date']}_findings.md"
+    )
+    atomic_write_text(findings_path, findings_md)
+    print(f"Generated Issue #{new_state['issue_number']} findings report at {findings_path}")
 
     if args.save_state:
         state_path = repo_root / "data" / "brief_state.json"

@@ -26,6 +26,7 @@ try:
         atomic_write_csv,
         award_dedup_key,
         http_json_request,
+        is_pacific_aor_non_hi,
         load_csv_rows,
     )
 except ImportError:
@@ -33,6 +34,7 @@ except ImportError:
         atomic_write_csv,
         award_dedup_key,
         http_json_request,
+        is_pacific_aor_non_hi,
         load_csv_rows,
     )
 
@@ -109,27 +111,6 @@ def get_tier(amount_val: any) -> str:
         return "Major (≥$10M)" if float(amount_val or 0) >= MAJOR_THRESHOLD else "Mid ($1M–$10M)"
     except (ValueError, TypeError):
         return "Mid ($1M–$10M)"
-
-
-def is_pacific_aor_non_hi(description: str) -> bool:
-    """Detect contracts administered from HI whose description specifies work outside Hawaiʻi."""
-    desc = (description or "").lower()
-    if not desc:
-        return False
-    non_hi_markers = (
-        "kwajalein", "marshall islands", "republic of the marshall",
-        "andersen afb", "guam", "apra harbor", "tinian", "saipan",
-        "mariana islands", "palau", "wake island", "diego garcia",
-        "salt lake city", "okinawa", "yokosuka", "conus",
-    )
-    if not any(m in desc for m in non_hi_markers):
-        return False
-    hi_markers = (
-        "hawaii", "oahu", "oʻahu", "pearl harbor", "hickam", "schofield",
-        "kaneohe", "pohakuloa", "tripler", "barking sands", "wheeler",
-        "fort shafter", "maui", "kauai", "hilo", "kona",
-    )
-    return not any(h in desc for h in hi_markers)
 
 
 def classify_sector(

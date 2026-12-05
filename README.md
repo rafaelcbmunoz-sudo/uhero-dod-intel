@@ -49,10 +49,14 @@ uhero-dod-intel/
 │   ├── hawaii_dod_subawards.csv         # DoD sub-awards (≥ $500K) paid to HI firms
 │   ├── hawaii_sam_opps.csv              # Active HI DoD SAM.gov solicitations & notices
 │   ├── hawaii_adv_mfg_signals.csv       # Qualitative Adv Mfg & shipyard partnership signals (Section 4)
+│   ├── archive/                         # 52-week rolling CSV snapshots (primes, subs, sam, monthly, adv_mfg)
 │   ├── weekly_snapshots.csv             # Lightweight 1-row-per-week historical summary table
 │   └── brief_state.json                 # Weekly snapshot state for stacked Issue #N comparisons
 ├── outputs/
-│   └── weekly_slack_brief.md            # Concise weekly brief (Issue #1 baseline / Issue #2+ delta)
+│   ├── weekly_slack_brief.md            # Concise Slack alert (1-line pulse, 5-bullet cap, collapsed empty sections)
+│   └── weekly_findings/
+│       └── YYYY-MM-DD_findings.md       # Detailed weekly data report (TTM, sector table, top 10 primes, full deltas)
+├── METHODOLOGY.md                       # Static rules, caveats, sectoring, SAM filter & benchmarks
 ├── .env.example                         # Template for SLACK_WEBHOOK_URL & SAM_API_KEY (.env is gitignored)
 ├── .gitignore                           # Excludes .env, .venv, *.html, and OS files
 └── README.md                            # Project documentation
@@ -83,13 +87,17 @@ flowchart LR
 - **`scripts/fetch_sam_opportunities.py`**: Queries `api.sam.gov/opportunities/v2/search` (`state=HI`, past 30 days, `limit=100`, capped at `MAX_PAGES = 3`) for `DEPT OF DEFENSE` notices with canonical `https://sam.gov/opp/{noticeId}/view` links.
 
 ### Stage 2: Stacked Issue Generation (`Issue #1` → `Issue #2+`)
-- **`scripts/generate_delta_brief.py`**: Leads with mature TTM net obligations and local-prime share from `data/hawaii_dod_monthly_series.csv`, pairs them with active multi-year backlog and sub-award retention (Sections 1–3), and appends **Section 4: Advanced Manufacturing & Shipyard Partnerships** from `data/hawaii_adv_mfg_signals.csv` (`adv_mfg_signal_ids` tracked in `data/brief_state.json`, keeping the 4 deterministic dollar CSVs untouched). Uses `data/brief_state.json` so **Issue #1** provides the baseline while **Issue #2+** stacks cleanly (`Update vs. Issue #N-1`). When run with `--save-state`, upserts a 1-row summary into `data/weekly_snapshots.csv`.
+- **`scripts/generate_delta_brief.py`**:
+  - Emits the **condensed Slack alert** (`outputs/weekly_slack_brief.md`): 1-line executive pulse linking to `[Detailed Breakdown]`, direct CSV section headers (`Primes`, `Subs`, `SAM`, `Adv Mfg`) with inline deltas, **5-bullet cap + rollup**, 1-line collapsed expired summary, collapsed empty sections, and slim footer (`[Methodology]` + `[Monthly Series CSV]`).
+  - Emits the **detailed weekly findings report** (`outputs/weekly_findings/YYYY-MM-DD_findings.md`) with pure weekly data (mature TTM, sector breakdown table, top 10 active primes, full week-over-week deltas, local sub-awards, open major SAM notices, and Section 4 signals). Static caveats and benchmarks live in [`METHODOLOGY.md`](METHODOLOGY.md).
+  - Applies deterministic `is_major_signal` filtering on open SAM.gov notices for Section 3 while retaining all rows in `data/hawaii_sam_opps.csv`.
+  - When run with `--save-state`, persists `data/brief_state.json`, upserts `data/weekly_snapshots.csv`, and writes 52-week rolling snapshots under `data/archive/{primes,subs,sam,monthly,adv_mfg}/`.
 - **Antigravity Agent OSINT**:
   - **Section 1 (Dollar Awards Only)**: Checks `defense.gov/News/Contracts/` ($7.5M+ daily awards), `poh.usace.army.mil`, and `pacific.navfac.navy.mil` for past-7-day dollar-quantified Hawaiʻi MILCON releases.
-  - **Section 4 (Qualitative Adv Mfg & Shipyard Signals)**: Checks `navsea.navy.mil`, `dvidshub.net`, `diu.mil`, `blueforgealliance.com`, `hawaii.edu/news`, `cochawaii.org`, `kuihao.org`, and SAM.gov Special Notices/RFIs for pilots, MOUs, IBAS hubs, and industry days, appending deduplicated canonical-URL rows to `data/hawaii_adv_mfg_signals.csv`.
+  - **Section 4 (Qualitative Adv Mfg & Shipyard Signals)**: Checks `navsea.navy.mil`, `dvidshub.net`, `diu.mil`, `blueforgealliance.com`, `hawaii.edu/news`, `cochawaii.org`, `kuihao.org`, SAM.gov Special Notices/RFIs, and `htdc.org` (HTDC / Innovate Hawaiʻi — Hawaiʻi's NIST MEP center) for **DoD / Navy / shipyard** pilots, MOUs, IBAS hubs, and supply-chain partnerships involving advanced manufacturing, 3D printing/additive, robotics, or prototyping (skipping general/non-defense news), appending deduplicated canonical-URL rows to `data/hawaii_adv_mfg_signals.csv`.
 
-### Stage 3: Slack Block Kit Delivery
-- **`scripts/post_to_slack.py`**: Formats `outputs/weekly_slack_brief.md` into clean Slack Block Kit sections (header, dividers, compact 1-line bullets, muted footer, `unfurl_links: false`) with direct links to all 5 GitHub CSVs (`Primes CSV`, `Subs CSV`, `SAM CSV`, `Monthly Series CSV`, `Adv Mfg CSV`).
+### Stage 3: Safe-by-Default Slack Block Kit Delivery
+- **`scripts/run_pipeline.py` & `scripts/post_to_slack.py`**: `run_pipeline.py` defaults to **dry-run** (`save_state=False`, no Slack post, no archiving). On live Monday runs, run `run_pipeline.py --save-state` (or `--skip-fetch --save-state` after OSINT), commit & push `data/` and `outputs/` to `origin/main` so GitHub links resolve, then run `post_to_slack.py` (which enforces the Monday-only HST guardrail unless `--force-post` is passed). `post_to_slack.py` converts `outputs/weekly_slack_brief.md` into Slack Block Kit blocks (`unfurl_links: false`).
 
 ---
 
@@ -131,9 +139,11 @@ cp .env.example .env
 
 ### Run Manually
 ```bash
-# Recommended: run all 4 fetchers concurrently + generate brief + preview Slack JSON
-python3 scripts/run_pipeline.py --dry-run
-python3 scripts/run_pipeline.py --post       # Post live to Slack
+# Default (safe dry-run): run 4 fetchers + generate brief & findings + preview Slack JSON (no Slack post, no state/archive write)
+python3 scripts/run_pipeline.py
+python3 scripts/run_pipeline.py --save-state            # Also persist brief_state.json, weekly_snapshots.csv & data/archive/
+python3 scripts/run_pipeline.py --post                  # Post live to Slack + save state/archive (Mondays HST only)
+python3 scripts/run_pipeline.py --post --force-post     # Override Monday-only guardrail on non-Monday days
 
 # Or run stages individually:
 python3 scripts/fetch_monthly_series.py
@@ -141,8 +151,8 @@ python3 scripts/fetch_usaspending.py
 python3 scripts/fetch_subawards.py
 python3 scripts/fetch_sam_opportunities.py
 python3 scripts/generate_delta_brief.py --mode auto --save-state
-python3 scripts/post_to_slack.py --dry-run   # Preview Slack Block Kit JSON
-python3 scripts/post_to_slack.py             # Post live to Slack
+python3 scripts/post_to_slack.py --dry-run              # Preview Slack Block Kit JSON
+python3 scripts/post_to_slack.py --force-post           # Post live to Slack (requires --force-post on non-Mondays HST)
 ```
 
 ---

@@ -199,3 +199,27 @@ def award_dedup_key(row: dict[str, Any]) -> str:
         if gid:
             return gid
     return str(row.get("award_id") or "").strip()
+
+
+NON_HI_AOR_MARKERS = (
+    "kwajalein", "marshall islands", "republic of the marshall",
+    "andersen afb", "guam", "apra harbor", "tinian", "saipan",
+    "mariana islands", "palau", "wake island", "diego garcia",
+    "salt lake city", "okinawa", "yokosuka", "conus",
+    "australia", "raaf base",
+)
+HI_SITE_MARKERS = (
+    "hawaii", "oahu", "oʻahu", "pearl harbor", "hickam", "schofield",
+    "kaneohe", "pohakuloa", "tripler", "barking sands", "wheeler",
+    "fort shafter", "maui", "kauai", "hilo", "kona",
+)
+
+
+def is_pacific_aor_non_hi(text: str) -> bool:
+    """Detect awards/notices administered from HI whose text specifies work outside Hawaiʻi."""
+    lowered = (text or "").lower()
+    if not lowered:
+        return False
+    if not any(m in lowered for m in NON_HI_AOR_MARKERS):
+        return False
+    return not any(h in lowered for h in HI_SITE_MARKERS)

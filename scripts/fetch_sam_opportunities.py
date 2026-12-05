@@ -10,6 +10,7 @@ deduplicates by notice_id into data/hawaii_sam_opps.csv.
 
 from __future__ import annotations
 
+import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -17,14 +18,96 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 
 try:
-    from scripts.common import atomic_write_csv, http_json_request, load_csv_dict, load_env_var
+    from scripts.common import atomic_write_csv, http_json_request, is_pacific_aor_non_hi, load_csv_dict, load_env_var
 except ImportError:
-    from common import atomic_write_csv, http_json_request, load_csv_dict, load_env_var
+    from common import atomic_write_csv, http_json_request, is_pacific_aor_non_hi, load_csv_dict, load_env_var
 
 API_URL = "https://api.sam.gov/opportunities/v2/search"
 LOOKBACK_DAYS = 30
 PAGE_LIMIT = 100
 MAX_PAGES = 3
+
+Q_EXCLUDE_KEYWORDS = (
+    "valve", "coveralls", "grit", "gasket",
+    "keynote", "workshop", "custodial", "refuse",
+)
+ADV_MFG_SIGNAL_KEYWORDS = (
+    "additive", "3d print", "robotic", "autonomous", "uncrewed", "unmanned",
+    "sbir", "sttr", "the forge", "ilab", "starr", "ibas", "icam",
+    "pacific greenfield", "advanced manufacturing", "prototyp", "r&d",
+    "experimentation", "iteams",
+)
+MAJOR_PROGRAM_REGEX = re.compile(
+    r"\b(?:ota|other transaction|milcon|mcon|dry\s*dock|drydock|shipyard|"
+    r"phnsy|siop|ship\s+repair|submarine|design-build|macc|waterfront|wharf|pier)\b"
+)
+
+
+def dedup_sam_notices(rows: list[dict]) -> list[dict]:
+    """Deduplicate SAM notices by non-blank solicitation_number, keeping the newest posted notice."""
+    by_sol: dict[str, dict] = {}
+    blank_sol: dict[str, dict] = {}
+    for r in rows:
+        sol = (r.get("solicitation_number") or "").strip().upper()
+        nid = (r.get("notice_id") or "").strip()
+        if sol:
+            prev = by_sol.get(sol)
+            cur_key = (str(r.get("posted_date") or ""), str(r.get("last_observed") or ""), nid)
+            if prev is None:
+                by_sol[sol] = r
+            else:
+                prev_key = (str(prev.get("posted_date") or ""), str(prev.get("last_observed") or ""), (prev.get("notice_id") or "").strip())
+                if cur_key > prev_key:
+                    by_sol[sol] = r
+        elif nid:
+            blank_sol[nid] = r
+    return list(by_sol.values()) + list(blank_sol.values())
+
+
+def is_major_signal(row: dict) -> bool:
+    """Return True if a SAM.gov notice passes the tightened high-signal gate for Slack Section 3."""
+    sol = (row.get("solicitation_number") or "").strip().upper()
+    title = (row.get("title") or "").strip()
+    title_l = title.lower()
+    ntype_l = (row.get("notice_type") or "").strip().lower()
+    naics = (row.get("naics_code") or "").strip()
+
+    # Hard-exclude DLA supply quotes, surplus sales, and off-island Pacific AOR notices
+    if sol.startswith("SPMYM4"):
+        return False
+    if "sale of surplus" in ntype_l or "sale of surplus" in title_l or "metalsale" in sol.lower():
+        return False
+    if is_pacific_aor_non_hi(title):
+        return False
+
+    # Hard-exclude Q-series / SAP quotes unless NAICS 23* or 336611 (and never obvious parts/services)
+    is_q_series = bool(re.search(r"(?:-Q-|\d{2}-?Q-?[A-Z0-9]|-Q$|^Q-)", sol))
+    if is_q_series:
+        if any(k in title_l for k in Q_EXCLUDE_KEYWORDS):
+            return False
+        if not (naics.startswith("23") or naics == "336611"):
+            return False
+
+    # Require $1M+ award amount, major NAICS (23*, 336611, 5417*), or explicit major-program/Adv Mfg signal
+    amt_raw = row.get("award_amount") or ""
+    if amt_raw:
+        try:
+            if float(amt_raw) >= 1_000_000:
+                return True
+        except (ValueError, TypeError):
+            pass
+
+    if naics.startswith("23") or naics == "336611" or naics.startswith("5417"):
+        return True
+
+    signal_blob = f"{title_l} {sol.lower()}"
+    if MAJOR_PROGRAM_REGEX.search(signal_blob):
+        return True
+
+    if any(re.search(rf"\b{re.escape(k)}", title_l) for k in ADV_MFG_SIGNAL_KEYWORDS):
+        return True
+
+    return False
 
 CSV_COLUMNS = [
     "notice_id",
@@ -171,7 +254,8 @@ def main():
 
     atomic_write_csv(out_path, CSV_COLUMNS, final_rows)
 
-    print(f"Total DoD HI SAM opportunities: {len(final_rows)}")
+    major_count = sum(1 for r in final_rows if is_major_signal(r))
+    print(f"Total DoD HI SAM opportunities: {len(final_rows)} ({major_count} major signal)")
     print(f"Change detection: {newly_added} new notices added, {updated_existing} existing notices updated")
     print(f"Saved to {out_path}")
 

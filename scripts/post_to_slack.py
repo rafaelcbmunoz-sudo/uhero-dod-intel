@@ -12,7 +12,11 @@ import argparse
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HST_TZ = ZoneInfo("Pacific/Honolulu")
 
 try:
     from scripts.common import (
@@ -184,6 +188,11 @@ def main():
         action="store_true",
         help="Print JSON payload without posting",
     )
+    parser.add_argument(
+        "--force-post",
+        action="store_true",
+        help="Allow live Slack posting on non-Monday days (HST)",
+    )
     args = parser.parse_args()
 
     brief_path = Path(args.file)
@@ -196,6 +205,15 @@ def main():
     if args.dry_run:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return
+
+    now_hst = datetime.now(HST_TZ)
+    if now_hst.weekday() != 0 and not args.force_post:
+        print(
+            f"Error: Refusing to post to Slack on {now_hst.strftime('%A')} (HST); "
+            "scheduled live posts run Mondays only. Pass --force-post to override.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     webhook_url = load_webhook_url(repo_root)
     if not webhook_url:

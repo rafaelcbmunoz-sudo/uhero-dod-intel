@@ -24,21 +24,26 @@ This skill prioritizes **quantifiable dollar flows and economic impact** for UHE
 
 ## Weekly Workflow (3 Steps)
 
-### Step 1 — Run Dollar-First Data Fetchers & Build Stacked Issue
+### Step 1 — Run Dollar-First Data Fetchers & Build Brief + Findings
 
 ```bash
-python3 scripts/run_pipeline.py
+python3 scripts/run_pipeline.py                # Safe dry-run by default (no Slack post, no state/archive write)
+python3 scripts/run_pipeline.py --save-state   # Live Monday step: fetch, generate brief+findings, save state & data/archive/
 ```
 
-*(Runs `fetch_monthly_series.py`, `fetch_usaspending.py`, `fetch_subawards.py`, and `fetch_sam_opportunities.py` concurrently, then runs `generate_delta_brief.py --mode auto --save-state`. Individual scripts can still be run standalone.)*
+*(Runs `fetch_monthly_series.py`, `fetch_usaspending.py`, `fetch_subawards.py`, and `fetch_sam_opportunities.py` concurrently, then runs `generate_delta_brief.py`. Individual scripts can still be run standalone.)*
 
+- `METHODOLOGY.md`: Static rules, caveats, 110-day calendar lag, `PSC Z1`/`Z2` sectoring, SAM `is_major_signal` filter, and OLDCC/DBEDT benchmarks.
 - `data/hawaii_dod_monthly_series.csv`: 5+ year monthly HI DoD net obligations, rolling TTM, local-prime share, and 110-day calendar lag-window flag.
 - `data/hawaii_dod_awards.csv`: Primes ≥ $1M tagged by `tier` (`Major ≥$10M` vs. `Mid $1M–$10M`), `status` (`Active` vs. `Expired/Closeout Mod`), `recipient_state`, and `is_local_prime`.
 - `data/hawaii_dod_subawards.csv`: DoD sub-awards ≥ $500K paid to Hawaiʻi-based subcontractors.
-- `data/hawaii_sam_opps.csv`: Active HI DoD opportunities from SAM.gov (`https://sam.gov/opp/{noticeId}/view`).
+- `data/hawaii_sam_opps.csv`: Open HI DoD opportunities from SAM.gov (`https://sam.gov/opp/{noticeId}/view`); gated by `is_major_signal` for Slack Section 3.
 - `data/hawaii_adv_mfg_signals.csv`: Qualitative Hawaiʻi shipyard & advanced manufacturing signals (pilots, MOUs, workforce/IBAS hubs, industry days) for Section 4—kept strictly separate from the 4 deterministic dollar CSVs.
+- `data/archive/{primes,subs,sam,monthly,adv_mfg}/`: 52-week rolling uncompressed CSV snapshots written ONLY when `save_state=True`.
 - `data/weekly_snapshots.csv`: 1-row-per-week historical summary table upserted on `--save-state`.
-- `data/brief_state.json`: Persistent Issue counter & snapshot so **Issue #1** gives the full baseline and **Issue #2+** stacks cleanly on top of the previous Issue (`vs. Issue #N-1`).
+- `data/brief_state.json`: Persistent Issue counter & snapshot for stacked delta comparisons.
+- `outputs/weekly_slack_brief.md`: Condensed Slack alert (1-line executive pulse, direct CSV headers, 5-bullet cap + rollup, 1-line expired summary, collapsed empty sections, slim footer).
+- `outputs/weekly_findings/YYYY-MM-DD_findings.md`: Full weekly data & narrative breakdown (mature TTM, sector table, top 10 active primes, full deltas, sub-awards, open major SAM notices, Section 4 signals).
 
 ### Step 2 — Check Firewall-Protected & OSINT Sources
 
@@ -63,16 +68,33 @@ Check past-7-day Hawaiʻi advanced manufacturing, robotics, shipyard modernizati
 | 4 | `hawaii.edu/news` | UH Mānoa engineering, HonCC IBAS training hub, ARL-UH defense tech |
 | 5 | `cochawaii.org` & `kuihao.org` | Chamber of Commerce Hawaiʻi, MACRO, Kuʻi Hao shipyard workforce pipelines |
 | 6 | SAM.gov Special Notices / RFIs | Non-award market research & industry days (e.g., Pacific Greenfield Initiative) |
+| 7 | `htdc.org` | HTDC / Innovate Hawaiʻi (Hawaiʻi's NIST Manufacturing Extension Partnership center) |
 
-Valid `tech_domain` values: `Additive/3D Printing`, `Robotics/Autonomous`, `Shipyard Modernization`, `Workforce/IBAS`, `Industrial Base/R&D`.
+- **Relevance Gate (`htdc.org` & Section 4 Broadly):** Only log items that connect **local Hawaiʻi firms/manufacturers** to **DoD / Navy / PHNSY / shipyard / defense** pilots, MOUs, or supply-chain partnerships involving **advanced manufacturing, 3D printing/additive, robotics, or prototyping**—skip general small-business grants or non-defense manufacturing news.
+- Valid `tech_domain` values: `Additive/3D Printing`, `Robotics/Autonomous`, `Shipyard Modernization`, `Workforce/IBAS`, `Industrial Base/R&D`.
 
-### Step 3 — Post Concise Digest to Slack
+### Step 3 — Commit & Push to GitHub, Then Post Concise Digest to Slack
+
+On live Monday runs, always persist state/archives and push updated files to `origin/main` **before** posting to Slack so `[Detailed Breakdown]`, `[Methodology]`, and all CSV links resolve with `200 OK` (never 404):
 
 ```bash
-python3 scripts/post_to_slack.py
+# 1. Generate brief + findings + persist brief_state.json / data/archive/ (without posting yet)
+python3 scripts/run_pipeline.py --save-state               # Or --skip-fetch --save-state after Step 2 OSINT updates
+
+# 2. Verify/refine ## Key Takeaways in outputs/weekly_findings/YYYY-MM-DD_findings.md
+
+# 3. Commit and push to origin/main BEFORE posting to Slack
+git add data/ outputs/
+git commit -m "chore: weekly DoD intel snapshot ($(date +%Y-%m-%d))"
+git push origin main
+
+# 4. Post to Slack (enforces Monday HST guardrail)
+python3 scripts/post_to_slack.py                           # Mondays (HST)
+python3 scripts/post_to_slack.py --force-post              # Non-Monday override
 ```
 
-- Converts `outputs/weekly_slack_brief.md` into Slack Block Kit sections with direct links to `hawaii_dod_awards.csv`, `hawaii_dod_subawards.csv`, and `hawaii_sam_opps.csv`.
+- `post_to_slack.py` converts `outputs/weekly_slack_brief.md` into Slack Block Kit blocks, linking to `[Detailed Breakdown]` (`outputs/weekly_findings/YYYY-MM-DD_findings.md`), section CSVs, and `METHODOLOGY.md`.
+- **Refresh `## Key Takeaways`:** After merging any Step 2 OSINT additions (Section 1 `manual_awards.json` or Section 4 `hawaii_adv_mfg_signals.csv`) and regenerating via `generate_delta_brief.py`, verify/refine the 3–5 bullet `## Key Takeaways` block at the top of `outputs/weekly_findings/YYYY-MM-DD_findings.md` before committing so it cleanly synthesizes TTM direction, top weekly prime movers, local sub-award capture, and SAM/Adv Mfg signals alongside the deterministic tables.
 
 ## Economic Rules
 
@@ -81,10 +103,10 @@ python3 scripts/post_to_slack.py
 - **Track Local Retention via Sub-Awards:** Always distinguish prime obligations (which may go to mainland firms) from sub-awards retained by Hawaiʻi-based entities.
 - **Include a direct clickable canonical link** (`200 OK`) for every item cited.
 
-## Issue #1 Overview vs. Stacked Weekly Updates
+## Concise Slack Alert vs. Weekly Findings Report
 
-- **Issue #1 (Baseline):** Full active overview of Hawaiʻi DoD prime contracts, local sub-awards, active SAM.gov solicitations, and top 6 qualitative Advanced Manufacturing & Shipyard Partnership signals (Section 4).
-- **Issue #2+ (Stacked Updates):** Compares directly against `data/brief_state.json` from the prior Issue (`Update vs. Issue #N-1`), reporting portfolio deltas (`Active`, `Obligated`, `Burn/mo`, `Subs`), flagging `🆕`/`📈`/`⏹️` changes in Sections 1–3, and surfacing newly observed Section 4 qualitative signals (`🆕`).
+- **Slack Alert (`outputs/weekly_slack_brief.md`):** 1-line executive pulse linking to `outputs/weekly_findings/YYYY-MM-DD_findings.md`, section headers linked directly to GitHub CSVs (`Primes`, `Subs`, `SAM`, `Adv Mfg`) with inline deltas, **5-bullet cap + rollup** (Section 1 ranked by weekly dollar impact with `Expired/Closeout Mod` rows excluded from active bullets), 1-line expired summary (no individual `⏹️` bullets), empty sections collapsed into a single muted line, and a slim footer (`[Methodology]` + `[Monthly Series CSV]`). No `"Update vs. Issue #N"` or `"Since Issue #N"` boilerplate.
+- **Findings Report (`outputs/weekly_findings/YYYY-MM-DD_findings.md`):** Starts with `## Key Takeaways` (3–5 economist-ready bullets summarizing TTM trajectory, biggest prime movers, local sub-awards, and SAM/Adv Mfg signals), followed by pure weekly data tables (TTM summary, sector breakdown table, top 10 active primes, full deltas, sub-awards, deduplicated open major SAM notices, Section 4 signals), with static rules separated into `METHODOLOGY.md`.
 
 ## Tone & Format
 

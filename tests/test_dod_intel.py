@@ -245,6 +245,102 @@ class TestSamOpportunities(unittest.TestCase):
         self.assertNotIn("secret-key", calls[0][0])
         self.assertEqual(calls[0][1]["X-Api-Key"], "secret-key")
 
+    def test_is_major_signal_filters_noise_and_keeps_high_signal(self):
+        # Hard-excluded notices
+        self.assertFalse(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "N0060427Q4008",
+            "notice_type": "Solicitation",
+            "naics_code": "611430",
+            "title": "TOTAL SAILOR: FIT TO FIGHT (TSFTF) WORKSHOPS RESILIENCE KEYNOTE SPEAKER",
+        }))
+        self.assertFalse(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "M0031827FMETALSALE",
+            "notice_type": "Sale of Surplus Property",
+            "naics_code": "423930",
+            "title": "NonFerrous Metal Sale",
+        }))
+        self.assertFalse(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "FA5215RFI11242026",
+            "notice_type": "Sources Sought",
+            "naics_code": "332999",
+            "title": "Modular Bulk Storage Crate System for Andersen AFB, Guam",
+        }))
+        self.assertFalse(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "SPMYM427Q3072",
+            "notice_type": "Solicitation",
+            "naics_code": "332911",
+            "title": "RETAINER DISK VALVE",
+        }))
+        # Q-series with NAICS 336611 + parts keyword must still be excluded
+        self.assertFalse(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "N32253-27-Q-0099",
+            "notice_type": "Solicitation",
+            "naics_code": "336611",
+            "title": "REPLACEMENT GASKET AND VALVE KIT",
+        }))
+        # Generic Sources Sought / Presolicitation equipment or routine services must be excluded
+        self.assertFalse(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "N62478CON31FY2709",
+            "notice_type": "Sources Sought",
+            "naics_code": "334290",
+            "title": "Sources Sought for Monaco Fire Alarm Transceiver BT-XF Model",
+        }))
+        self.assertFalse(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "N62478CON31FY2704",
+            "notice_type": "Sources Sought",
+            "naics_code": "335312",
+            "title": "Sources Sought for Cummins Generator",
+        }))
+        self.assertFalse(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "W912CN-27-M-CU01",
+            "notice_type": "Presolicitation",
+            "naics_code": "",
+            "title": "Postage Support Services for the 9th Mission Support Command",
+        }))
+        self.assertFalse(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "N62742-27-R-1310",
+            "notice_type": "Presolicitation",
+            "naics_code": "237310",
+            "title": "FY26 MULTI-PURPOSE APRON AND TAXIWAY, ROYAL AUSTRALIAN AIR FORCE (RAAF) BASE TINDAL, AUSTRALIA",
+        }))
+
+        # Kept high-signal notices
+        self.assertTrue(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "W9128A27RWP01",
+            "notice_type": "Solicitation",
+            "naics_code": "236220",
+            "title": "FY29 PN108808 Vehicle Parking Garage at Tripler Army Medical Center",
+        }))
+        self.assertTrue(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "N32253-26-Q-0043",
+            "notice_type": "Solicitation",
+            "naics_code": "336611",
+            "title": "Ship's Service Turbine Generators (SSTGs) No. 1 and No. 2",
+        }))
+        self.assertTrue(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "",
+            "notice_type": "Special Notice",
+            "naics_code": "",
+            "title": "FORECAST OF PROJECTED OTHER TRANSACTION AUTHORITY (OTA) ACQUISITIONS",
+        }))
+        self.assertTrue(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "RFI-PGI-20260929",
+            "notice_type": "Sources Sought",
+            "naics_code": "",
+            "title": "PACIFIC GREENFIELD INITIATIVE ON OAHU, HI",
+        }))
+
+    def test_dedup_sam_notices_keeps_latest_by_solicitation(self):
+        rows = [
+            {"notice_id": "OLD_1", "solicitation_number": "W50SLF27RA001", "posted_date": "2026-11-20"},
+            {"notice_id": "NEW_1", "solicitation_number": "W50SLF27RA001", "posted_date": "2026-12-02"},
+            {"notice_id": "BLANK_A", "solicitation_number": "", "posted_date": "2026-11-23"},
+            {"notice_id": "BLANK_B", "solicitation_number": "", "posted_date": "2026-11-24"},
+        ]
+        deduped = fetch_sam_opportunities.dedup_sam_notices(rows)
+        ids = {r["notice_id"] for r in deduped}
+        self.assertEqual(ids, {"NEW_1", "BLANK_A", "BLANK_B"})
+
 
 class TestMonthlySeries(unittest.TestCase):
     def test_fiscal_month_conversion(self):
@@ -372,12 +468,16 @@ class TestBriefAndSlack(unittest.TestCase):
                 list(award_rows[0].keys()),
                 award_rows,
             )
-            md, state = generate_delta_brief.build_brief(root, mode="auto")
+            md, findings_md, state = generate_delta_brief.generate_brief_bundle(root, mode="auto")
             self.assertNotIn("Existing Co", md)
-            self.assertIn("Plus 3 more prime changes", md)
+            self.assertIn("+13 more in [Primes CSV]", md)
+            self.assertIn("totaling $26.0M", md)
             self.assertIn("CONT_AWD_EXISTING", state["awards"])
+            # Detailed findings report includes all 18 new awards without 5-bullet cap
+            self.assertIn("Builder 17", findings_md)
+            self.assertIn("## Sector Breakdown", findings_md)
 
-    def test_pacific_aor_excluded_from_hi_headline_backlog(self):
+    def test_pacific_aor_excluded_from_hi_headline_backlog_and_findings(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "data").mkdir()
@@ -415,11 +515,15 @@ class TestBriefAndSlack(unittest.TestCase):
                     },
                 ],
             )
-            md, state = generate_delta_brief.build_brief(root, mode="baseline")
+            md, findings_md, state = generate_delta_brief.generate_brief_bundle(root, mode="baseline")
             self.assertEqual(state["active_contracts"], 1)
             self.assertEqual(state["active_backlog_usd"], 50_000_000.0)
-            self.assertIn("1 off-island Pacific AOR/CONUS contracts ($68.0M) excluded from HI backlog", md)
-            self.assertIn("aggregate monthly TTM series cannot text-filter descriptions", md)
+            self.assertIn("[Methodology]", md)
+            self.assertIn("METHODOLOGY.md", md)
+            self.assertIn("[Monthly Series CSV]", md)
+            self.assertIn("[Detailed Breakdown]", md)
+            self.assertIn("outputs/weekly_findings/", md)
+            self.assertIn("1 off-island Pacific AOR contracts ($68.0M) excluded from HI backlog", findings_md)
 
     def test_pacific_aor_excluded_from_section1_deltas(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -625,21 +729,24 @@ class TestBriefAndSlack(unittest.TestCase):
             csv_path = root / "data" / "hawaii_adv_mfg_signals.csv"
             common.atomic_write_csv(csv_path, cols, rows)
 
-            # Baseline shows top 6 most recent (SIG-6 down to SIG-1) + "more signals" rollup
+            # Baseline shows top 5 most recent (SIG-6 down to SIG-2) + "+2 more" rollup
             md_base, state_base = generate_delta_brief.build_brief(root, mode="baseline")
-            self.assertIn("### 4. Advanced Manufacturing & Shipyard Partnerships (Non-Dollar Signals & Pilots)", md_base)
+            self.assertIn("### 4. [Adv Mfg]", md_base)
             self.assertIn("⚙️ **Shipyard Pilot 6** [Additive/3D Printing]", md_base)
-            self.assertNotIn("Shipyard Pilot 0", md_base)
-            self.assertIn("Plus 1 more signals in", md_base)
-            self.assertIn("[Adv Mfg CSV]", md_base)
+            self.assertNotIn("Shipyard Pilot 1", md_base)
+            self.assertIn("+2 more in [Adv Mfg CSV]", md_base)
             self.assertEqual(len(state_base["adv_mfg_signal_ids"]), 7)
             self.assertEqual(state_base["active_contracts"], 0)
             self.assertEqual(state_base["active_backlog_usd"], 0.0)
 
-            # Delta mode with all signals already seen shows muted line
+            # Delta mode with all signals already seen collapses empty sections into combined muted line
             (root / "data" / "brief_state.json").write_text(json.dumps(state_base), encoding="utf-8")
-            md_no_new, state_no_new = generate_delta_brief.build_brief(root, mode="auto")
-            self.assertIn("No new advanced manufacturing or shipyard partnership signals since Issue #1", md_no_new)
+            md_no_new, _ = generate_delta_brief.build_brief(root, mode="auto")
+            self.assertNotIn("### 4.", md_no_new)
+            self.assertIn("_No major updates in [Primes CSV]", md_no_new)
+            self.assertIn("[Adv Mfg CSV]", md_no_new)
+            self.assertNotIn("Update vs. Issue #", md_no_new)
+            self.assertNotIn("Since Issue #", md_no_new)
 
             # Adding a new signal surfaces only the new item with 🆕
             rows.append({
@@ -660,6 +767,219 @@ class TestBriefAndSlack(unittest.TestCase):
             self.assertIn("🆕 ⚙️ **Pacific Greenfield MOU** [Industrial Base/R&D]", md_delta)
             self.assertNotIn("Shipyard Pilot 6", md_delta)
             self.assertIn("SIG-NEW", state_delta["adv_mfg_signal_ids"])
+
+    def test_expired_contracts_collapsed_and_empty_sections_combined(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            (root / "data" / "brief_state.json").write_text(
+                json.dumps({
+                    "issue_number": 4,
+                    "last_run_date": "2026-11-30",
+                    "lookback_days": 1095,
+                    "awards": {
+                        "EXP_1": {"status": "Active", "award_amount": 10_000_000, "end_date": "2026-11-30"},
+                        "EXP_2": {"status": "Active", "award_amount": 5_500_000, "end_date": "2026-11-30"},
+                    },
+                    "subaward_keys": [],
+                    "sam_ids": [],
+                }),
+                encoding="utf-8",
+            )
+            common.atomic_write_csv(
+                root / "data" / "hawaii_dod_awards.csv",
+                ["award_id", "tier", "sector_tag", "status", "award_category", "recipient_name", "award_amount", "est_monthly_burn_usd", "end_date", "description", "is_pacific_aor_non_hi", "usaspending_url"],
+                [
+                    {
+                        "award_id": "EXP_1",
+                        "tier": "Major (≥$10M)",
+                        "sector_tag": "[Base Ops]",
+                        "status": "Expired/Closeout Mod",
+                        "award_category": "Contract",
+                        "recipient_name": "Alpha Co",
+                        "award_amount": "10000000",
+                        "est_monthly_burn_usd": "",
+                        "end_date": "2026-11-30",
+                        "description": "Support",
+                        "is_pacific_aor_non_hi": "False",
+                        "usaspending_url": "https://www.usaspending.gov/award/EXP_1",
+                    },
+                    {
+                        "award_id": "EXP_2",
+                        "tier": "Mid ($1M–$10M)",
+                        "sector_tag": "[IT/Cyber]",
+                        "status": "Expired/Closeout Mod",
+                        "award_category": "Contract",
+                        "recipient_name": "Beta Co",
+                        "award_amount": "5500000",
+                        "est_monthly_burn_usd": "",
+                        "end_date": "2026-11-30",
+                        "description": "Cyber",
+                        "is_pacific_aor_non_hi": "False",
+                        "usaspending_url": "https://www.usaspending.gov/award/EXP_2",
+                    },
+                ],
+            )
+            md, findings_md, _ = generate_delta_brief.generate_brief_bundle(root, mode="auto")
+            self.assertNotIn("⏹️", md)
+            self.assertIn("### 1. [Primes]", md)
+            self.assertIn("(-2 expired)", md)
+            self.assertIn("2 contracts expired ($15.5M removed from active burn)", md)
+            self.assertIn("_No major updates in [Subs CSV]", md)
+            self.assertIn("[SAM CSV]", md)
+            self.assertNotIn("### 2.", md)
+            self.assertNotIn("### 3.", md)
+            self.assertIn("## Key Takeaways", findings_md)
+            # Detailed findings still lists individual expired contracts
+            self.assertIn("Alpha", findings_md)
+            self.assertIn("Beta", findings_md)
+
+    def test_section1_excludes_expired_closeouts_and_ranks_by_weekly_impact(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            (root / "data" / "brief_state.json").write_text(
+                json.dumps({
+                    "issue_number": 5,
+                    "last_run_date": "2026-12-01",
+                    "lookback_days": 1095,
+                    "awards": {
+                        "CONT_EXPIRED_MOD": {"status": "Expired/Closeout Mod", "award_amount": 118_100_000, "end_date": "2024-01-31"},
+                        "CONT_TINY_MOD": {"status": "Active", "award_amount": 177_200_000, "end_date": "2029-06-30"},
+                        "CONT_BIG_MOD": {"status": "Active", "award_amount": 96_100_000, "end_date": "2028-07-21"},
+                    },
+                    "subaward_keys": [],
+                    "sam_ids": [],
+                }),
+                encoding="utf-8",
+            )
+            award_rows = [
+                {
+                    "award_id": "EXPIRED_MOD",
+                    "tier": "Major (≥$10M)",
+                    "sector_tag": "[Base Ops]",
+                    "status": "Expired/Closeout Mod",
+                    "award_category": "Contract",
+                    "recipient_name": "GENERAL DYNAMICS INFORMATION TECHNOLOGY",
+                    "award_amount": "117700000",
+                    "est_monthly_burn_usd": "",
+                    "end_date": "2024-01-31",
+                    "description": "Closeout mod",
+                    "is_pacific_aor_non_hi": "False",
+                    "usaspending_url": "https://www.usaspending.gov/award/CONT_EXPIRED_MOD",
+                },
+                {
+                    "award_id": "TINY_MOD",
+                    "tier": "Major (≥$10M)",
+                    "sector_tag": "[MILCON]",
+                    "status": "Active",
+                    "award_category": "Contract",
+                    "recipient_name": "TRICKLE LEGACY CO",
+                    "award_amount": "177300000",
+                    "est_monthly_burn_usd": "2000000",
+                    "end_date": "2029-06-30",
+                    "description": "Small $100k mod on huge contract",
+                    "is_pacific_aor_non_hi": "False",
+                    "usaspending_url": "https://www.usaspending.gov/award/CONT_TINY_MOD",
+                },
+                {
+                    "award_id": "BIG_MOD",
+                    "tier": "Major (≥$10M)",
+                    "sector_tag": "[Base Ops]",
+                    "status": "Active",
+                    "award_category": "Contract",
+                    "recipient_name": "MARINE MANAGEMENT CO",
+                    "award_amount": "121600000",
+                    "est_monthly_burn_usd": "2000000",
+                    "end_date": "2028-07-21",
+                    "description": "Material $25.5M mod",
+                    "is_pacific_aor_non_hi": "False",
+                    "usaspending_url": "https://www.usaspending.gov/award/CONT_BIG_MOD",
+                },
+            ]
+            for i in range(4):
+                award_rows.append({
+                    "award_id": f"NEW_BIG_{i}",
+                    "tier": "Major (≥$10M)",
+                    "sector_tag": "[MILCON]",
+                    "status": "Active",
+                    "award_category": "Contract",
+                    "recipient_name": f"NEW WINNER {i}",
+                    "award_amount": str(15_000_000 + i * 5_000_000),
+                    "est_monthly_burn_usd": "1000000",
+                    "end_date": "2028-01-01",
+                    "description": "New award",
+                    "is_pacific_aor_non_hi": "False",
+                    "usaspending_url": f"https://www.usaspending.gov/award/CONT_NEW_BIG_{i}",
+                })
+            common.atomic_write_csv(
+                root / "data" / "hawaii_dod_awards.csv",
+                list(award_rows[0].keys()),
+                award_rows,
+            )
+            md, findings_md, _ = generate_delta_brief.generate_brief_bundle(root, mode="auto")
+            # Expired closeout mod must never appear in active bullets or findings active deltas
+            self.assertNotIn("General Dynamics Information Technology", md)
+            self.assertNotIn("General Dynamics Information Technology", findings_md)
+            # Tiny $0.1M mod on $177.3M contract must be pushed out of top 5 by $25.5M mod and $15M-$30M new awards
+            self.assertIn("Marine Management Co", md)
+            self.assertIn("New Winner 3", md)
+            self.assertNotIn("Trickle Legacy Co", md)
+            self.assertIn("+1 more in [Primes CSV]", md)
+            self.assertIn("totaling $0.1M", md)
+            self.assertIn("## Key Takeaways", findings_md)
+
+    def test_sam_dedup_in_brief_and_findings(self):
+        future_str = (datetime.now() + timedelta(days=15)).strftime("%Y-%m-%d")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            common.atomic_write_csv(
+                root / "data" / "hawaii_sam_opps.csv",
+                ["notice_id", "solicitation_number", "notice_type", "title", "naics_code", "award_amount", "posted_date", "response_deadline", "sam_url"],
+                [
+                    {
+                        "notice_id": "OLD_ID",
+                        "solicitation_number": "W50SLF27RA001",
+                        "notice_type": "Solicitation",
+                        "title": "Construct Egress JBPHH HI (Old)",
+                        "naics_code": "236220",
+                        "award_amount": "",
+                        "posted_date": "2026-11-20",
+                        "response_deadline": future_str,
+                        "sam_url": "https://sam.gov/opp/OLD_ID/view",
+                    },
+                    {
+                        "notice_id": "NEW_ID",
+                        "solicitation_number": "W50SLF27RA001",
+                        "notice_type": "Solicitation",
+                        "title": "Construct Egress JBPHH HI (Amended)",
+                        "naics_code": "236220",
+                        "award_amount": "",
+                        "posted_date": "2026-12-02",
+                        "response_deadline": future_str,
+                        "sam_url": "https://sam.gov/opp/NEW_ID/view",
+                    },
+                    {
+                        "notice_id": "MINOR_SS",
+                        "solicitation_number": "N62478CON31FY2709",
+                        "notice_type": "Sources Sought",
+                        "title": "Sources Sought for Monaco Fire Alarm Transceiver",
+                        "naics_code": "334290",
+                        "award_amount": "",
+                        "posted_date": "2026-12-02",
+                        "response_deadline": future_str,
+                        "sam_url": "https://sam.gov/opp/MINOR_SS/view",
+                    },
+                ],
+            )
+            md, findings_md, state = generate_delta_brief.generate_brief_bundle(root, mode="baseline")
+            self.assertEqual(state["sam_opps_count"], 1)
+            self.assertEqual(state["sam_ids"], ["NEW_ID"])
+            self.assertIn("Construct Egress JBPHH HI (Amended)", md)
+            self.assertNotIn("Construct Egress JBPHH HI (Old)", md)
+            self.assertNotIn("Construct Egress JBPHH HI (Old)", findings_md)
+            self.assertNotIn("Fire Alarm Transceiver", md)
 
     def test_section4_handles_empty_or_missing_csv(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -720,7 +1040,7 @@ class TestRunPipeline(unittest.TestCase):
             scripts_dir = root / "scripts"
             scripts_dir.mkdir()
             # Copy scripts so Path(__file__).resolve() stays inside tmp and isolates outputs/data
-            for name in ("common.py", "fetch_usaspending.py", "generate_delta_brief.py", "post_to_slack.py"):
+            for name in ("common.py", "fetch_usaspending.py", "fetch_sam_opportunities.py", "generate_delta_brief.py", "post_to_slack.py"):
                 shutil.copy2(REPO_ROOT / "scripts" / name, scripts_dir / name)
             initial_state = json.dumps({
                 "issue_number": 4,
@@ -733,10 +1053,80 @@ class TestRunPipeline(unittest.TestCase):
             state_path = root / "data" / "brief_state.json"
             state_path.write_text(initial_state, encoding="utf-8")
 
-            rc = run_pipeline.run_pipeline(root, skip_fetch=True, save_state=True, dry_run=True)
+            # Default run_pipeline (no --post / no --save-state) is dry-run: preserves state and skips data/archive/
+            rc = run_pipeline.run_pipeline(root, skip_fetch=True)
             self.assertEqual(rc, 0)
             self.assertEqual(state_path.read_text(encoding="utf-8"), initial_state)
             self.assertFalse((root / "data" / "weekly_snapshots.csv").exists())
+            self.assertFalse((root / "data" / "archive").exists())
+
+    def test_run_pipeline_archive_on_save_state_and_52_week_retention(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            (root / "outputs").mkdir()
+            scripts_dir = root / "scripts"
+            scripts_dir.mkdir()
+            for name in ("common.py", "fetch_usaspending.py", "fetch_sam_opportunities.py", "generate_delta_brief.py", "post_to_slack.py"):
+                shutil.copy2(REPO_ROOT / "scripts" / name, scripts_dir / name)
+            for fname in ("hawaii_dod_awards.csv", "hawaii_dod_subawards.csv", "hawaii_sam_opps.csv", "hawaii_dod_monthly_series.csv", "hawaii_adv_mfg_signals.csv"):
+                (root / "data" / fname).write_text("col\n", encoding="utf-8")
+
+            # Seed 53 historical snapshots in primes archive to test 52-week rolling pruning
+            primes_archive = root / "data" / "archive" / "primes"
+            primes_archive.mkdir(parents=True)
+            for i in range(53):
+                dt = (datetime(2025, 1, 1) + timedelta(days=7 * i)).strftime("%Y-%m-%d")
+                (primes_archive / f"{dt}_hawaii_dod_awards.csv").write_text("old\n", encoding="utf-8")
+
+            rc = run_pipeline.run_pipeline(
+                root,
+                skip_fetch=True,
+                save_state=True,
+                now_hst=datetime(2026, 12, 4, 12, 0, tzinfo=run_pipeline.HST_TZ),
+            )
+            self.assertEqual(rc, 0)
+            self.assertTrue((root / "data" / "brief_state.json").exists())
+            self.assertTrue((root / "outputs" / "weekly_findings" / "2026-12-04_findings.md").exists())
+            self.assertTrue((root / "data" / "archive" / "adv_mfg" / "2026-12-04_hawaii_adv_mfg_signals.csv").exists())
+            # 53 old + 1 new pruned down to 52 snapshots; oldest 2025-01-01 and 2025-01-08 removed
+            remaining_primes = sorted(p.name for p in primes_archive.glob("*.csv"))
+            self.assertEqual(len(remaining_primes), 52)
+            self.assertNotIn("2025-01-01_hawaii_dod_awards.csv", remaining_primes)
+            self.assertNotIn("2025-01-08_hawaii_dod_awards.csv", remaining_primes)
+            self.assertIn("2026-12-04_hawaii_dod_awards.csv", remaining_primes)
+
+    def test_run_pipeline_post_blocks_non_monday_unless_forced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            friday_hst = datetime(2026, 12, 4, 12, 0, tzinfo=run_pipeline.HST_TZ)
+            monday_hst = datetime(2026, 11, 30, 11, 0, tzinfo=run_pipeline.HST_TZ)
+
+            with patch.object(run_pipeline, "_run_script") as mocked:
+                err_buf = io.StringIO()
+                with redirect_stderr(err_buf):
+                    rc = run_pipeline.run_pipeline(root, post=True, now_hst=friday_hst)
+                self.assertEqual(rc, 1)
+                self.assertIn("Friday", err_buf.getvalue())
+                mocked.assert_not_called()
+
+                # --force-post allows Friday post and passes --force-post to post_to_slack.py
+                mocked.side_effect = lambda sp, args=None, cwd=None: (sp.name, 0, "ok", "")
+                rc_forced = run_pipeline.run_pipeline(
+                    root, skip_fetch=True, post=True, force_post=True, now_hst=friday_hst
+                )
+                self.assertEqual(rc_forced, 0)
+                post_calls = [c for c in mocked.call_args_list if c.args[0].name == "post_to_slack.py"]
+                self.assertEqual(post_calls[-1].args[1], ["--force-post"])
+
+                # Monday allows --post without --force-post
+                mocked.reset_mock()
+                rc_mon = run_pipeline.run_pipeline(
+                    root, skip_fetch=True, post=True, now_hst=monday_hst
+                )
+                self.assertEqual(rc_mon, 0)
+                post_calls_mon = [c for c in mocked.call_args_list if c.args[0].name == "post_to_slack.py"]
+                self.assertEqual(post_calls_mon[-1].args[1], [])
 
 
 if __name__ == "__main__":
