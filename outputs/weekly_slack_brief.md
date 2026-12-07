@@ -1,16 +1,16 @@
 # 🏝️ UHERO DoD Intel — Issue #6
-**Week of Nov 30–Dec 06, 2026:** 179 significant prime changes · 1 local sub-awards · 3 major SAM.gov bids · 0 adv-mfg signals · [Detailed Breakdown](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/outputs/weekly_findings/2026-12-06_findings.md)
+**Week of Dec 01–Dec 07, 2026:** 180 significant prime changes · 1 local sub-awards · 3 major SAM.gov bids · 0 adv-mfg signals · [Detailed Breakdown](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/outputs/weekly_findings/2026-12-07_findings.md)
 
 ---
 
-### 1. [Primes](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv) (+$687.1M active: +46 new, 130 mod, -3 exp)
+### 1. [Primes](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_awards.csv) (+$687.1M active: +46 new, 130 mod, -4 exp)
 * 📈 **Dragados/Hawaiian Dredging/Orion Jv** [MILCON] — Modified (+$180.1M → $3.25B, thru 12/2028) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6274223F4007_9700_N6274222D1311_9700)
 * 🆕 **Nan, Inc.** [MILCON] — $106.4M ($3.22M/mo) · thru 04/2029 · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6247826F0146_9700_N6247825D4048_9700)
 * 📈 **U.S. Marine Management** [Base Ops] — Modified (+$25.5M → $121.6M, thru 07/2028) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N3220523C4035_9700_-NONE-_-NONE-)
 * 📈 **V2X Systems** [Base Ops] — Modified (+$20.8M → $40.9M, thru 09/2027) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N6274225F4008_9700_N6274224D3506_9700)
 * 📈 **Mykonos Tanker** [Base Ops] — Modified (+$20.4M → $97.0M, thru 08/2027) · [USAspending](https://www.usaspending.gov/award/CONT_AWD_N3220523C4036_9700_-NONE-_-NONE-)
 * _+171 more totaling $338.7M_
-* 3 contracts expired ($54.1M removed from active burn)
+* 4 contracts expired ($92.8M removed from active burn)
 
 ### 2. [Subs](https://github.com/rafaelcbmunoz-sudo/uhero-dod-intel/blob/main/data/hawaii_dod_subawards.csv) (+1 new · $1.6M)
 * 🆕 **Makai Ocean Engineering Research** — $1.6M from _Oceanetics_ (09/2026) · [Prime Award](https://www.usaspending.gov/award/CONT_AWD_N3943026F4034_9700_N3943023D4050_9700)
