@@ -498,8 +498,9 @@ class TestBriefAndSlack(unittest.TestCase):
             )
             md, findings_md, state = generate_delta_brief.generate_brief_bundle(root, mode="auto")
             self.assertNotIn("Existing Co", md)
-            self.assertIn("+13 more in [Primes CSV]", md)
+            self.assertIn("+13 more", md)
             self.assertIn("totaling $26.0M", md)
+            self.assertNotIn("[Primes CSV]", md)
             self.assertIn("CONT_AWD_EXISTING", state["awards"])
             # Detailed findings report includes all 18 new awards without 5-bullet cap
             self.assertIn("Builder 17", findings_md)
@@ -548,7 +549,8 @@ class TestBriefAndSlack(unittest.TestCase):
             self.assertEqual(state["active_backlog_usd"], 50_000_000.0)
             self.assertIn("[Methodology]", md)
             self.assertIn("METHODOLOGY.md", md)
-            self.assertIn("[Monthly Series CSV]", md)
+            self.assertIn("[Data Folder]", md)
+            self.assertIn("/tree/main/data", md)
             self.assertIn("[Detailed Breakdown]", md)
             self.assertIn("outputs/weekly_findings/", md)
             self.assertIn("1 off-island Pacific AOR contracts ($68.0M) excluded from HI backlog", findings_md)
@@ -762,7 +764,8 @@ class TestBriefAndSlack(unittest.TestCase):
             self.assertIn("### 4. [Adv Mfg]", md_base)
             self.assertIn("⚙️ **Shipyard Pilot 6** [Additive/3D Printing]", md_base)
             self.assertNotIn("Shipyard Pilot 1", md_base)
-            self.assertIn("+2 more in [Adv Mfg CSV]", md_base)
+            self.assertIn("+2 more", md_base)
+            self.assertNotIn("[Adv Mfg CSV]", md_base)
             self.assertEqual(len(state_base["adv_mfg_signal_ids"]), 7)
             self.assertEqual(state_base["active_contracts"], 0)
             self.assertEqual(state_base["active_backlog_usd"], 0.0)
@@ -771,8 +774,10 @@ class TestBriefAndSlack(unittest.TestCase):
             (root / "data" / "brief_state.json").write_text(json.dumps(state_base), encoding="utf-8")
             md_no_new, _ = generate_delta_brief.build_brief(root, mode="auto")
             self.assertNotIn("### 4.", md_no_new)
-            self.assertIn("_No major updates in [Primes CSV]", md_no_new)
-            self.assertIn("[Adv Mfg CSV]", md_no_new)
+            self.assertIn("_No major updates in Primes", md_no_new)
+            self.assertIn("Adv Mfg", md_no_new)
+            self.assertNotIn("[Primes CSV]", md_no_new)
+            self.assertNotIn("[Adv Mfg CSV]", md_no_new)
             self.assertNotIn("Update vs. Issue #", md_no_new)
             self.assertNotIn("Since Issue #", md_no_new)
 
@@ -853,8 +858,8 @@ class TestBriefAndSlack(unittest.TestCase):
             self.assertIn("### 1. [Primes]", md)
             self.assertIn("(-2 exp)", md)
             self.assertIn("2 contracts expired ($15.5M removed from active burn)", md)
-            self.assertIn("_No major updates in [Subs CSV]", md)
-            self.assertIn("[SAM CSV]", md)
+            self.assertNotIn("[Primes CSV]", md)
+            self.assertIn("_No major updates in Subs / SAM this week._", md)
             self.assertNotIn("### 2.", md)
             self.assertNotIn("### 3.", md)
             self.assertIn("## Key Takeaways", findings_md)
@@ -953,8 +958,9 @@ class TestBriefAndSlack(unittest.TestCase):
             self.assertIn("Marine Management Co", md)
             self.assertIn("New Winner 3", md)
             self.assertNotIn("Trickle Legacy Co", md)
-            self.assertIn("+1 more in [Primes CSV]", md)
+            self.assertIn("+1 more", md)
             self.assertIn("totaling $0.1M", md)
+            self.assertNotIn("[Primes CSV]", md)
             self.assertIn("## Key Takeaways", findings_md)
 
     def test_sam_dedup_in_brief_and_findings(self):
@@ -1127,6 +1133,95 @@ class TestBriefAndSlack(unittest.TestCase):
             )
             md_neg, _, _ = generate_delta_brief.generate_brief_bundle(root, mode="auto")
             self.assertIn("(-$5.0M active: 1 mod)", md_neg)
+
+    def test_csv_links_appear_once_on_section_headers_only(self):
+        today = datetime.now(generate_delta_brief.HST_TZ).date()
+        future_str = (today + timedelta(days=30)).isoformat()
+        recent_sub_str = (today - timedelta(days=5)).isoformat()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data_dir = root / "data"
+            data_dir.mkdir()
+            awards_cols = [
+                "award_id", "tier", "sector_tag", "status", "award_category",
+                "recipient_name", "award_amount", "est_monthly_burn_usd",
+                "end_date", "description", "is_pacific_aor_non_hi", "usaspending_url",
+            ]
+            # 7 new active awards (triggers "+2 more" rollup) + 1 expired award (triggers expired summary)
+            award_rows = [
+                {
+                    "award_id": f"NEW_{i}", "tier": "Major (≥$10M)", "sector_tag": "[MILCON]",
+                    "status": "Active", "award_category": "Contract",
+                    "recipient_name": f"Builder {i}", "award_amount": str((10 + i) * 1_000_000),
+                    "est_monthly_burn_usd": "500000", "end_date": future_str,
+                    "description": "Pier work", "is_pacific_aor_non_hi": "False",
+                    "usaspending_url": f"https://www.usaspending.gov/award/CONT_NEW_{i}",
+                }
+                for i in range(7)
+            ]
+            award_rows.append({
+                "award_id": "EXP_1", "tier": "Major (≥$10M)", "sector_tag": "[Base Ops]",
+                "status": "Expired/Closeout Mod", "award_category": "Contract",
+                "recipient_name": "Alpha Co", "award_amount": "12000000",
+                "est_monthly_burn_usd": "", "end_date": "2026-11-30",
+                "description": "Support", "is_pacific_aor_non_hi": "False",
+                "usaspending_url": "https://www.usaspending.gov/award/CONT_EXP_1",
+            })
+            common.atomic_write_csv(data_dir / "hawaii_dod_awards.csv", awards_cols, award_rows)
+            # 6 new subs (triggers "+1 more" rollup)
+            common.atomic_write_csv(
+                data_dir / "hawaii_dod_subawards.csv",
+                ["subaward_key", "sub_awardee_name", "prime_recipient_name", "sub_award_amount", "sub_award_date", "description", "prime_usaspending_url"],
+                [
+                    {
+                        "subaward_key": f"SUB_{i}", "sub_awardee_name": f"Sub {i}",
+                        "prime_recipient_name": "Builder 0", "sub_award_amount": "1000000",
+                        "sub_award_date": recent_sub_str, "description": "Steel",
+                        "prime_usaspending_url": "",
+                    }
+                    for i in range(6)
+                ],
+            )
+            # Known Adv Mfg signal already seen -> collapsed into muted quiet line
+            common.atomic_write_csv(
+                data_dir / "hawaii_adv_mfg_signals.csv",
+                ["signal_id", "published_date", "source_org", "title", "partners", "tech_domain", "dollar_value_optional", "summary", "canonical_url", "first_observed", "last_observed"],
+                [
+                    {
+                        "signal_id": "SIG-1", "published_date": "2026-11-01", "source_org": "DVIDS",
+                        "title": "Existing Pilot", "partners": "PHNSY", "tech_domain": "Additive/3D Printing",
+                        "dollar_value_optional": "", "summary": "Demo", "canonical_url": "",
+                        "first_observed": "2026-11-01", "last_observed": "2026-11-01",
+                    }
+                ],
+            )
+            (data_dir / "brief_state.json").write_text(
+                json.dumps({
+                    "issue_number": 5,
+                    "last_run_date": "2026-12-01",
+                    "lookback_days": 1095,
+                    "awards": {"CONT_EXP_1": {"status": "Active", "award_amount": 12000000.0, "end_date": "2026-11-30"}},
+                    "subaward_keys": [],
+                    "sam_ids": [],
+                    "adv_mfg_signal_ids": ["SIG-1"],
+                }),
+                encoding="utf-8",
+            )
+            md, findings_md, _ = generate_delta_brief.generate_brief_bundle(root, mode="auto")
+            self.assertEqual(md.count("hawaii_dod_awards.csv"), 1)
+            self.assertEqual(md.count("hawaii_dod_subawards.csv"), 1)
+            self.assertEqual(md.count("hawaii_sam_opps.csv"), 0)
+            self.assertEqual(md.count("hawaii_adv_mfg_signals.csv"), 0)
+            self.assertEqual(md.count("hawaii_dod_monthly_series.csv"), 0)
+            self.assertIn("[Data Folder]", md)
+            self.assertIn("_No major updates in SAM / Adv Mfg this week._", md)
+            for label in ("[Primes CSV]", "[Subs CSV]", "[SAM CSV]", "[Adv Mfg CSV]", "[Monthly Series CSV]"):
+                self.assertNotIn(label, md)
+                self.assertNotIn(label, findings_md)
+            self.assertEqual(findings_md.count("hawaii_dod_awards.csv"), 1)
+            self.assertEqual(findings_md.count("hawaii_dod_subawards.csv"), 1)
+            self.assertEqual(findings_md.count("hawaii_sam_opps.csv"), 1)
+            self.assertEqual(findings_md.count("hawaii_adv_mfg_signals.csv"), 1)
 
     def test_section4_handles_empty_or_missing_csv(self):
         with tempfile.TemporaryDirectory() as tmp:

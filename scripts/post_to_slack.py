@@ -146,7 +146,7 @@ def build_slack_payload(md: str) -> dict:
             body = blocks[: MAX_SLACK_BLOCKS - 2]
             notice = {
                 "type": "section",
-                "text": {"type": "mrkdwn", "text": "_(Truncated to fit Slack 50-block limit; see CSVs below for full details.)_"},
+                "text": {"type": "mrkdwn", "text": "_(Truncated to fit Slack 50-block limit; see Detailed Breakdown for full details.)_"},
             }
             blocks = body + [notice, footer]
         else:

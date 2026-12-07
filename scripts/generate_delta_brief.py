@@ -100,6 +100,11 @@ def _get_doc_urls(repo_root: Path, today_str: str) -> tuple[str, str]:
     )
 
 
+def _get_data_dir_url(repo_root: Path) -> str:
+    repo_url = load_env_var(repo_root, "GITHUB_REPO_URL", DEFAULT_GITHUB_REPO_URL).rstrip("/")
+    return f"{repo_url}/tree/main/data"
+
+
 def _load_manual_awards(repo_root: Path) -> list[dict]:
     """Load optional verified past-7-day awards from data/manual_awards.json."""
     manual_path = repo_root / "data" / "manual_awards.json"
@@ -357,9 +362,10 @@ def _format_adv_mfg_bullet(row: dict, csv_fallback_url: str, *, is_new: bool = F
     summary_part = f": {summary}" if (partners_part and summary) else (f" — {summary}" if summary else "")
     opt_val = sanitize_slack_text((row.get("dollar_value_optional") or "").strip())
     val_part = f" ({opt_val})" if opt_val else ""
-    url = (row.get("canonical_url") or "").strip() or csv_fallback_url
+    url = (row.get("canonical_url") or "").strip()
     src = sanitize_slack_text((row.get("source_org") or "Source").strip())
-    return f"* {prefix}⚙️ **{title}**{domain_part}{dt_part}{partners_part}{summary_part}{val_part} · [{src}]({url})"
+    link_part = f" · [{src}]({url})" if url else ""
+    return f"* {prefix}⚙️ **{title}**{domain_part}{dt_part}{partners_part}{summary_part}{val_part}{link_part}"
 
 
 def build_state_snapshot(
@@ -557,9 +563,10 @@ def _format_sub_bullet(r: dict, fallback_url: str, *, is_new: bool = False) -> s
     prime_name = _clean_company(r.get("prime_recipient_name", ""))
     amt = _fmt_usd(r.get("sub_award_amount", ""))
     dt = _short_ym(r.get("sub_award_date", ""))
-    url = r.get("prime_usaspending_url") or fallback_url
+    url = (r.get("prime_usaspending_url") or "").strip()
     tech = _tech_flag(r.get("sub_awardee_name", ""), r.get("description", ""))
-    return f"* {prefix}**{sub_name}** — {amt} from _{prime_name}_ ({dt}) · [Prime Award]({url}){tech}"
+    link_part = f" · [Prime Award]({url})" if url else ""
+    return f"* {prefix}**{sub_name}** — {amt} from _{prime_name}_ ({dt}){link_part}{tech}"
 
 
 def _format_sam_bullet(r: dict, *, is_new: bool = False) -> str:
@@ -774,7 +781,12 @@ def _build_findings_md(
         f"| **Total** | **{len(active_contracts)}** | **{_fmt_usd(active_backlog) or '$0.0M'}** | **100.0%** | **{_fmt_burn(active_burn_total) or '$0.00M/mo'}** |"
     )
 
-    lines.extend(["", "## Top 10 Active Hawaiʻi Prime Contracts", ""])
+    top10_hdr = (
+        f"## [Top 10 Active Hawaiʻi Prime Contracts]({AWARDS_CSV_URL})"
+        if is_baseline
+        else "## Top 10 Active Hawaiʻi Prime Contracts"
+    )
+    lines.extend(["", top10_hdr, ""])
     sorted_active = sorted(active_contracts, key=lambda r: float(r.get("award_amount") or 0), reverse=True)
     if sorted_active:
         for idx, r in enumerate(sorted_active[:10], start=1):
@@ -784,7 +796,7 @@ def _build_findings_md(
         lines.append("_No active Hawaiʻi prime contracts found._")
 
     if not is_baseline:
-        lines.extend(["", "## Week-over-Week Prime Contract Changes", ""])
+        lines.extend(["", f"## [Week-over-Week Prime Contract Changes]({AWARDS_CSV_URL})", ""])
         if active_prime_deltas or expired_prime_deltas:
             for item in active_prime_deltas:
                 lines.append(item["bullet"])
@@ -793,33 +805,33 @@ def _build_findings_md(
                     f"* ⏹️ **{exp['rec']}** {exp['tag']} — Expired ({_fmt_usd(exp['award_amount'])}, {exp['pop']}) · [USAspending]({exp['url']})"
                 )
         else:
-            lines.append(f"_No prime contract changes since prior snapshot._ ([Primes CSV]({AWARDS_CSV_URL}))")
+            lines.append("_No prime contract changes since prior snapshot._")
 
-    lines.extend(["", "## Local Hawaiʻi Sub-Awards (Trailing 180 Days, ≥ $500K)", ""])
+    lines.extend(["", f"## [Local Hawaiʻi Sub-Awards (Trailing 180 Days, ≥ $500K)]({SUBAWARDS_CSV_URL})", ""])
     sorted_subs = sorted(subawards, key=lambda r: float(r.get("sub_award_amount") or 0), reverse=True)
     new_sub_keys = {r.get("subaward_key") for r in new_subs}
     if sorted_subs:
         for r in sorted_subs:
             lines.append(_format_sub_bullet(r, SUBAWARDS_CSV_URL, is_new=(not is_baseline and r.get("subaward_key") in new_sub_keys)))
     else:
-        lines.append(f"_No trailing 180-day local sub-awards ≥ $500K._ ([Subs CSV]({SUBAWARDS_CSV_URL}))")
+        lines.append("_No trailing 180-day local sub-awards ≥ $500K._")
 
-    lines.extend(["", "## Open Major SAM.gov Pipeline", ""])
+    lines.extend(["", f"## [Open Major SAM.gov Pipeline]({SAM_CSV_URL})", ""])
     ranked_sam = sorted(sam_opps, key=_sam_signal_score, reverse=True)
     new_sam_ids = {r.get("notice_id") for r in new_sam}
     if ranked_sam:
         for r in ranked_sam:
             lines.append(_format_sam_bullet(r, is_new=(not is_baseline and r.get("notice_id") in new_sam_ids)))
     else:
-        lines.append(f"_No open major SAM.gov notices._ ([SAM CSV]({SAM_CSV_URL}))")
+        lines.append("_No open major SAM.gov notices._")
 
-    lines.extend(["", "## Advanced Manufacturing & Shipyard Partnerships", ""])
+    lines.extend(["", f"## [Advanced Manufacturing & Shipyard Partnerships]({ADV_MFG_CSV_URL})", ""])
     if adv_mfg_signals:
         for r in adv_mfg_signals:
             is_new_sig = (not is_baseline) and (_adv_mfg_key(r) not in known_adv_mfg)
             lines.append(_format_adv_mfg_bullet(r, ADV_MFG_CSV_URL, is_new=is_new_sig))
     else:
-        lines.append(f"_No qualitative advanced manufacturing signals logged._ ([Adv Mfg CSV]({ADV_MFG_CSV_URL}))")
+        lines.append("_No qualitative advanced manufacturing signals logged._")
 
     lines.append("")
     return "\n".join(lines)
@@ -831,8 +843,9 @@ def generate_brief_bundle(repo_root: Path, mode: str = "auto") -> tuple[str, str
     today_str = today.strftime("%Y-%m-%d")
     week_label = f"{(today - timedelta(days=6)).strftime('%b %d')}–{today.strftime('%b %d, %Y')}"
     csv_urls = _get_csv_urls(repo_root)
-    AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL, MONTHLY_CSV_URL, ADV_MFG_CSV_URL = csv_urls
+    AWARDS_CSV_URL, SUBAWARDS_CSV_URL, SAM_CSV_URL, _, ADV_MFG_CSV_URL = csv_urls
     METHODOLOGY_URL, FINDINGS_URL = _get_doc_urls(repo_root, today_str)
+    DATA_DIR_URL = _get_data_dir_url(repo_root)
 
     _warn_stale_csvs(repo_root)
 
@@ -930,7 +943,7 @@ def generate_brief_bundle(repo_root: Path, mode: str = "auto") -> tuple[str, str
         )
 
     lines.extend(["", "---", ""])
-    empty_csv_links: list[str] = []
+    empty_sections: list[str] = []
 
     # Section 1: Primes
     if is_baseline:
@@ -941,11 +954,11 @@ def generate_brief_bundle(repo_root: Path, mode: str = "auto") -> tuple[str, str
             if len(active_contracts) > MAX_SLACK_BULLETS:
                 rest_obl = sum(float(r.get("award_amount") or 0) for r in active_contracts[MAX_SLACK_BULLETS:])
                 lines.append(
-                    f"* _+{len(active_contracts) - MAX_SLACK_BULLETS} more in [Primes CSV]({AWARDS_CSV_URL}) totaling {_fmt_usd(rest_obl)}_"
+                    f"* _+{len(active_contracts) - MAX_SLACK_BULLETS} more totaling {_fmt_usd(rest_obl)}_"
                 )
             lines.append("")
         else:
-            empty_csv_links.append(f"[Primes CSV]({AWARDS_CSV_URL})")
+            empty_sections.append("Primes")
     else:
         if active_prime_deltas or expired_prime_deltas:
             delta_parts: list[str] = []
@@ -967,21 +980,21 @@ def generate_brief_bundle(repo_root: Path, mode: str = "auto") -> tuple[str, str
                 rest_impact = sum(item["impact_usd"] for item in active_prime_deltas[MAX_SLACK_BULLETS:])
                 if rest_impact > 0:
                     lines.append(
-                        f"* _+{len(active_prime_deltas) - MAX_SLACK_BULLETS} more in [Primes CSV]({AWARDS_CSV_URL}) totaling {_fmt_usd(rest_impact)}_"
+                        f"* _+{len(active_prime_deltas) - MAX_SLACK_BULLETS} more totaling {_fmt_usd(rest_impact)}_"
                     )
                 else:
                     lines.append(
-                        f"* _+{len(active_prime_deltas) - MAX_SLACK_BULLETS} more in [Primes CSV]({AWARDS_CSV_URL})_"
+                        f"* _+{len(active_prime_deltas) - MAX_SLACK_BULLETS} more_"
                     )
             if expired_prime_deltas:
                 exp_total = sum(float(x.get("award_amount") or 0) for x in expired_prime_deltas)
                 exp_word = "contract" if len(expired_prime_deltas) == 1 else "contracts"
                 lines.append(
-                    f"* {len(expired_prime_deltas)} {exp_word} expired ({_fmt_usd(exp_total)} removed from active burn) · [Primes CSV]({AWARDS_CSV_URL})"
+                    f"* {len(expired_prime_deltas)} {exp_word} expired ({_fmt_usd(exp_total)} removed from active burn)"
                 )
             lines.append("")
         else:
-            empty_csv_links.append(f"[Primes CSV]({AWARDS_CSV_URL})")
+            empty_sections.append("Primes")
 
     # Section 2: Subs
     if new_subs:
@@ -995,11 +1008,11 @@ def generate_brief_bundle(repo_root: Path, mode: str = "auto") -> tuple[str, str
         if len(new_subs) > MAX_SLACK_BULLETS:
             rest_sub = sum(float(r.get("sub_award_amount") or 0) for r in new_subs[MAX_SLACK_BULLETS:])
             lines.append(
-                f"* _+{len(new_subs) - MAX_SLACK_BULLETS} more in [Subs CSV]({SUBAWARDS_CSV_URL}) totaling {_fmt_usd(rest_sub)}_"
+                f"* _+{len(new_subs) - MAX_SLACK_BULLETS} more totaling {_fmt_usd(rest_sub)}_"
             )
         lines.append("")
     else:
-        empty_csv_links.append(f"[Subs CSV]({SUBAWARDS_CSV_URL})")
+        empty_sections.append("Subs")
 
     # Section 3: SAM (major signals only)
     if new_sam:
@@ -1017,13 +1030,13 @@ def generate_brief_bundle(repo_root: Path, mode: str = "auto") -> tuple[str, str
             )
             if rest_sam_amt > 0:
                 lines.append(
-                    f"* _+{len(new_sam) - MAX_SLACK_BULLETS} more in [SAM CSV]({SAM_CSV_URL}) totaling {_fmt_usd(rest_sam_amt)}_"
+                    f"* _+{len(new_sam) - MAX_SLACK_BULLETS} more totaling {_fmt_usd(rest_sam_amt)}_"
                 )
             else:
-                lines.append(f"* _+{len(new_sam) - MAX_SLACK_BULLETS} more major notices in [SAM CSV]({SAM_CSV_URL})_")
+                lines.append(f"* _+{len(new_sam) - MAX_SLACK_BULLETS} more major notices_")
         lines.append("")
     else:
-        empty_csv_links.append(f"[SAM CSV]({SAM_CSV_URL})")
+        empty_sections.append("SAM")
 
     # Section 4: Adv Mfg
     if adv_mfg_signals:
@@ -1035,19 +1048,19 @@ def generate_brief_bundle(repo_root: Path, mode: str = "auto") -> tuple[str, str
             for r in new_adv_mfg[:MAX_SLACK_BULLETS]:
                 lines.append(_format_adv_mfg_bullet(r, ADV_MFG_CSV_URL, is_new=not is_baseline))
             if len(new_adv_mfg) > MAX_SLACK_BULLETS:
-                lines.append(f"* _+{len(new_adv_mfg) - MAX_SLACK_BULLETS} more in [Adv Mfg CSV]({ADV_MFG_CSV_URL})_")
+                lines.append(f"* _+{len(new_adv_mfg) - MAX_SLACK_BULLETS} more_")
             lines.append("")
         else:
-            empty_csv_links.append(f"[Adv Mfg CSV]({ADV_MFG_CSV_URL})")
+            empty_sections.append("Adv Mfg")
 
-    if empty_csv_links:
-        lines.append(f"_No major updates in {' / '.join(empty_csv_links)} this week._")
+    if empty_sections:
+        lines.append(f"_No major updates in {' / '.join(empty_sections)} this week._")
         lines.append("")
 
     lines.extend([
         "---",
         "",
-        f"*[Methodology]({METHODOLOGY_URL}) · [Monthly Series CSV]({MONTHLY_CSV_URL})*",
+        f"*[Methodology]({METHODOLOGY_URL}) · [Data Folder]({DATA_DIR_URL})*",
     ])
 
     findings_md = _build_findings_md(

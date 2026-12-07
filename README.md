@@ -88,7 +88,7 @@ flowchart LR
 
 ### Stage 2: Stacked Issue Generation (`Issue #1` → `Issue #2+`)
 - **`scripts/generate_delta_brief.py`**:
-  - Emits the **condensed Slack alert** (`outputs/weekly_slack_brief.md`): 1-line executive pulse linking to `[Detailed Breakdown]`, direct CSV section headers (`Primes`, `Subs`, `SAM`, `Adv Mfg`) with inline deltas, **5-bullet cap + rollup**, 1-line collapsed expired summary, collapsed empty sections, and slim footer (`[Methodology]` + `[Monthly Series CSV]`).
+  - Emits the **condensed Slack alert** (`outputs/weekly_slack_brief.md`): 1-line executive pulse linking to `[Detailed Breakdown]`, direct CSV section headers (`Primes`, `Subs`, `SAM`, `Adv Mfg`, linked once per section with inline deltas), **5-bullet cap + rollup**, 1-line collapsed expired summary, collapsed empty sections, and slim footer (`[Methodology]` + `[Data Folder]`).
   - Emits the **detailed weekly findings report** (`outputs/weekly_findings/YYYY-MM-DD_findings.md`) with pure weekly data (mature TTM, sector breakdown table, top 10 active primes, full week-over-week deltas, local sub-awards, open major SAM notices, and Section 4 signals). Static caveats and benchmarks live in [`METHODOLOGY.md`](METHODOLOGY.md).
   - Applies deterministic `is_major_signal` filtering on open SAM.gov notices for Section 3 while retaining all rows in `data/hawaii_sam_opps.csv`.
   - When run with `--save-state`, persists `data/brief_state.json`, upserts `data/weekly_snapshots.csv`, and writes 52-week rolling snapshots under `data/archive/{primes,subs,sam,monthly,adv_mfg}/`.
