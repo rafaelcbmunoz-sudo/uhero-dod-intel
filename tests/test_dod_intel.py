@@ -341,6 +341,34 @@ class TestSamOpportunities(unittest.TestCase):
         ids = {r["notice_id"] for r in deduped}
         self.assertEqual(ids, {"NEW_1", "BLANK_A", "BLANK_B"})
 
+    def test_merge_sam_rows_preserves_est_magnitude(self):
+        existing_by_id = {
+            "N_PRESERVE": {
+                "notice_id": "N_PRESERVE",
+                "first_observed": "2026-11-20",
+                "est_magnitude": "$10M–$25M",
+            },
+            "N_LEGACY": {
+                "notice_id": "N_LEGACY",
+                "first_observed": "2026-11-18",
+            },
+        }
+        fetched = [
+            {"notice_id": "N_PRESERVE", "title": "Updated title", "est_magnitude": "", "first_observed": "2026-12-06"},
+            {"notice_id": "N_LEGACY", "title": "Legacy notice", "est_magnitude": "$5M–$10M", "first_observed": "2026-12-06"},
+            {"notice_id": "N_BRAND_NEW", "title": "Brand new notice", "est_magnitude": "", "first_observed": "2026-12-06"},
+        ]
+        merged, added, updated = fetch_sam_opportunities.merge_sam_rows(
+            existing_by_id, fetched, "2026-12-06"
+        )
+        self.assertEqual(added, 1)
+        self.assertEqual(updated, 2)
+        self.assertEqual(merged["N_PRESERVE"]["est_magnitude"], "$10M–$25M")
+        self.assertEqual(merged["N_PRESERVE"]["first_observed"], "2026-11-20")
+        self.assertEqual(merged["N_LEGACY"]["est_magnitude"], "$5M–$10M")
+        self.assertEqual(merged["N_BRAND_NEW"]["est_magnitude"], "")
+        self.assertEqual(merged["N_BRAND_NEW"]["first_observed"], "2026-12-06")
+
 
 class TestMonthlySeries(unittest.TestCase):
     def test_fiscal_month_conversion(self):
@@ -823,7 +851,7 @@ class TestBriefAndSlack(unittest.TestCase):
             md, findings_md, _ = generate_delta_brief.generate_brief_bundle(root, mode="auto")
             self.assertNotIn("⏹️", md)
             self.assertIn("### 1. [Primes]", md)
-            self.assertIn("(-2 expired)", md)
+            self.assertIn("(-2 exp)", md)
             self.assertIn("2 contracts expired ($15.5M removed from active burn)", md)
             self.assertIn("_No major updates in [Subs CSV]", md)
             self.assertIn("[SAM CSV]", md)
@@ -981,6 +1009,125 @@ class TestBriefAndSlack(unittest.TestCase):
             self.assertNotIn("Construct Egress JBPHH HI (Old)", findings_md)
             self.assertNotIn("Fire Alarm Transceiver", md)
 
+    def test_section_headers_dollar_totals_and_sam_est_magnitude(self):
+        today = datetime.now(generate_delta_brief.HST_TZ).date()
+        future_str = (today + timedelta(days=30)).isoformat()
+        recent_sub_str = (today - timedelta(days=5)).isoformat()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data_dir = root / "data"
+            data_dir.mkdir()
+            awards_cols = [
+                "award_id", "tier", "sector_tag", "status", "award_category",
+                "recipient_name", "award_amount", "est_monthly_burn_usd",
+                "end_date", "description", "is_pacific_aor_non_hi", "usaspending_url",
+            ]
+            # Net positive Primes (+35.0M new - 5.0M mod = +30.0M active) + 2 Subs (+3.1M) + SAM w/ and w/o est_magnitude
+            common.atomic_write_csv(
+                data_dir / "hawaii_dod_awards.csv",
+                awards_cols,
+                [
+                    {
+                        "award_id": "NEW_P1", "tier": "Major (≥$10M)", "sector_tag": "[MILCON]",
+                        "status": "Active", "award_category": "Contract",
+                        "recipient_name": "HAWAIIAN BUILDERS", "award_amount": "35000000",
+                        "est_monthly_burn_usd": "1000000", "end_date": future_str,
+                        "description": "Wharf upgrade", "is_pacific_aor_non_hi": "False",
+                        "usaspending_url": "https://www.usaspending.gov/award/CONT_NEW_P1",
+                    },
+                    {
+                        "award_id": "MOD_P2", "tier": "Major (≥$10M)", "sector_tag": "[Base Ops]",
+                        "status": "Active", "award_category": "Contract",
+                        "recipient_name": "PACIFIC SUPPORT CORP", "award_amount": "45000000",
+                        "est_monthly_burn_usd": "1500000", "end_date": future_str,
+                        "description": "Base support reduction", "is_pacific_aor_non_hi": "False",
+                        "usaspending_url": "https://www.usaspending.gov/award/CONT_MOD_P2",
+                    },
+                ],
+            )
+            common.atomic_write_csv(
+                data_dir / "hawaii_dod_subawards.csv",
+                ["subaward_key", "sub_awardee_name", "prime_recipient_name", "sub_award_amount", "sub_award_date", "description", "prime_usaspending_url"],
+                [
+                    {
+                        "subaward_key": "SUB_1", "sub_awardee_name": "ISLAND STEEL",
+                        "prime_recipient_name": "HAWAIIAN BUILDERS", "sub_award_amount": "2000000",
+                        "sub_award_date": recent_sub_str, "description": "Steel fabrication",
+                        "prime_usaspending_url": "https://www.usaspending.gov/award/CONT_NEW_P1",
+                    },
+                    {
+                        "subaward_key": "SUB_2", "sub_awardee_name": "OAHU CONCRETE",
+                        "prime_recipient_name": "HAWAIIAN BUILDERS", "sub_award_amount": "1100000",
+                        "sub_award_date": recent_sub_str, "description": "Concrete pour",
+                        "prime_usaspending_url": "https://www.usaspending.gov/award/CONT_NEW_P1",
+                    },
+                ],
+            )
+            common.atomic_write_csv(
+                data_dir / "hawaii_sam_opps.csv",
+                [
+                    "notice_id", "solicitation_number", "notice_type", "title", "naics_code",
+                    "award_amount", "posted_date", "response_deadline", "sam_url", "est_magnitude",
+                ],
+                [
+                    {
+                        "notice_id": "SAM_WITH_MAG", "solicitation_number": "W50SLF26RA005",
+                        "notice_type": "Solicitation", "title": "Munitions Maintenance Facility",
+                        "naics_code": "236220", "award_amount": "", "posted_date": today.strftime("%Y-%m-%d"),
+                        "response_deadline": future_str, "sam_url": "https://sam.gov/opp/SAM_WITH_MAG/view",
+                        "est_magnitude": "$10M–$25M",
+                    },
+                    {
+                        "notice_id": "SAM_NO_MAG", "solicitation_number": "W9128A27RWP02",
+                        "notice_type": "Special Notice", "title": "Various Water Projects DBtB OTA",
+                        "naics_code": "237110", "award_amount": "", "posted_date": today.strftime("%Y-%m-%d"),
+                        "response_deadline": future_str, "sam_url": "https://sam.gov/opp/SAM_NO_MAG/view",
+                        "est_magnitude": "",
+                    },
+                ],
+            )
+            (data_dir / "brief_state.json").write_text(
+                json.dumps({
+                    "issue_number": 5,
+                    "last_run_date": "2026-12-01",
+                    "lookback_days": 1095,
+                    "awards": {
+                        "CONT_MOD_P2": {"status": "Active", "award_amount": 50000000.0, "end_date": future_str},
+                    },
+                    "subaward_keys": [],
+                    "sam_ids": [],
+                    "adv_mfg_signal_ids": [],
+                }),
+                encoding="utf-8",
+            )
+            md, findings_md, _ = generate_delta_brief.generate_brief_bundle(root, mode="auto")
+            self.assertIn("(+$30.0M active: +1 new, 1 mod)", md)
+            self.assertIn("(+2 new · $3.1M)", md)
+            self.assertIn("· est. $10M–$25M", md)
+            self.assertIn("· est. $10M–$25M", findings_md)
+            water_line_md = next(line for line in md.splitlines() if "Various Water Projects DBtB OTA" in line)
+            water_line_findings = next(line for line in findings_md.splitlines() if "Various Water Projects DBtB OTA" in line)
+            self.assertNotIn("est.", water_line_md)
+            self.assertNotIn("est.", water_line_findings)
+
+            # Negative net active prime delta when only a downward mod occurred
+            common.atomic_write_csv(
+                data_dir / "hawaii_dod_awards.csv",
+                awards_cols,
+                [
+                    {
+                        "award_id": "MOD_P2", "tier": "Major (≥$10M)", "sector_tag": "[Base Ops]",
+                        "status": "Active", "award_category": "Contract",
+                        "recipient_name": "PACIFIC SUPPORT CORP", "award_amount": "45000000",
+                        "est_monthly_burn_usd": "1500000", "end_date": future_str,
+                        "description": "Base support reduction", "is_pacific_aor_non_hi": "False",
+                        "usaspending_url": "https://www.usaspending.gov/award/CONT_MOD_P2",
+                    },
+                ],
+            )
+            md_neg, _, _ = generate_delta_brief.generate_brief_bundle(root, mode="auto")
+            self.assertIn("(-$5.0M active: 1 mod)", md_neg)
+
     def test_section4_handles_empty_or_missing_csv(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -1079,22 +1226,24 @@ class TestRunPipeline(unittest.TestCase):
                 dt = (datetime(2025, 1, 1) + timedelta(days=7 * i)).strftime("%Y-%m-%d")
                 (primes_archive / f"{dt}_hawaii_dod_awards.csv").write_text("old\n", encoding="utf-8")
 
+            today_hst = datetime.now(run_pipeline.HST_TZ)
+            today_hst_str = today_hst.strftime("%Y-%m-%d")
             rc = run_pipeline.run_pipeline(
                 root,
                 skip_fetch=True,
                 save_state=True,
-                now_hst=datetime(2026, 12, 4, 12, 0, tzinfo=run_pipeline.HST_TZ),
+                now_hst=today_hst,
             )
             self.assertEqual(rc, 0)
             self.assertTrue((root / "data" / "brief_state.json").exists())
-            self.assertTrue((root / "outputs" / "weekly_findings" / "2026-12-04_findings.md").exists())
-            self.assertTrue((root / "data" / "archive" / "adv_mfg" / "2026-12-04_hawaii_adv_mfg_signals.csv").exists())
+            self.assertTrue((root / "outputs" / "weekly_findings" / f"{today_hst_str}_findings.md").exists())
+            self.assertTrue((root / "data" / "archive" / "adv_mfg" / f"{today_hst_str}_hawaii_adv_mfg_signals.csv").exists())
             # 53 old + 1 new pruned down to 52 snapshots; oldest 2025-01-01 and 2025-01-08 removed
             remaining_primes = sorted(p.name for p in primes_archive.glob("*.csv"))
             self.assertEqual(len(remaining_primes), 52)
             self.assertNotIn("2025-01-01_hawaii_dod_awards.csv", remaining_primes)
             self.assertNotIn("2025-01-08_hawaii_dod_awards.csv", remaining_primes)
-            self.assertIn("2026-12-04_hawaii_dod_awards.csv", remaining_primes)
+            self.assertIn(f"{today_hst_str}_hawaii_dod_awards.csv", remaining_primes)
 
     def test_run_pipeline_post_blocks_non_monday_unless_forced(self):
         with tempfile.TemporaryDirectory() as tmp:

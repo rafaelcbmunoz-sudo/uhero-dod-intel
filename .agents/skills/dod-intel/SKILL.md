@@ -73,6 +73,9 @@ Check past-7-day Hawaiʻi advanced manufacturing, robotics, shipyard modernizati
 - **Relevance Gate (`htdc.org` & Section 4 Broadly):** Only log items that connect **local Hawaiʻi firms/manufacturers** to **DoD / Navy / PHNSY / shipyard / defense** pilots, MOUs, or supply-chain partnerships involving **advanced manufacturing, 3D printing/additive, robotics, or prototyping**—skip general small-business grants or non-defense manufacturing news.
 - Valid `tech_domain` values: `Additive/3D Printing`, `Robotics/Autonomous`, `Shipyard Modernization`, `Workforce/IBAS`, `Industrial Base/R&D`.
 
+#### Section 3 MILCON Magnitude Check (FAR 36.204 Brackets)
+For any newly flagged open `[MILCON]` (`NAICS 23*`) solicitation in `data/hawaii_sam_opps.csv` whose `est_magnitude` is blank, inspect its public `https://sam.gov/opp/{notice_id}/view` page (or web-search the `solicitation_number`; do **not** make extra `api.sam.gov` quota calls) to extract the official FAR 36.204 magnitude bracket (e.g., `$10M–$25M`) and record it in `est_magnitude`. Leave blank if not explicitly stated—never estimate or guess.
+
 ### Step 3 — Commit & Push to GitHub, Then Post Concise Digest to Slack
 
 On live Monday runs, always persist state/archives and push updated files to `origin/main` **before** posting to Slack so `[Detailed Breakdown]`, `[Methodology]`, and all CSV links resolve with `200 OK` (never 404):

@@ -479,6 +479,7 @@ def _collect_prime_deltas(
                 bullet = f"* 🆕 **{rec}** {tag} — {_fmt_usd(amt)}{burn_part} · {pop} · [USAspending]({url}){tech}"
                 active_deltas.append({
                     "impact_usd": amt,
+                    "signed_delta": amt,
                     "sort_amt": amt,
                     "bullet": bullet,
                     "kind": "new",
@@ -498,6 +499,7 @@ def _collect_prime_deltas(
                 bullet = f"* 📈 **{rec}** {tag} — Modified ({diff_m} → {_fmt_usd(amt)}, {pop}) · [USAspending]({url}){tech}"
                 active_deltas.append({
                     "impact_usd": abs(delta_usd),
+                    "signed_delta": delta_usd,
                     "sort_amt": amt,
                     "bullet": bullet,
                     "kind": "mod",
@@ -525,6 +527,7 @@ def _collect_prime_deltas(
         bullet = f"* 🆕 **{rec}**{id_part} — {amt_str} · {desc}{link_part}"
         active_deltas.append({
             "impact_usd": amt,
+            "signed_delta": amt,
             "sort_amt": amt,
             "bullet": bullet,
             "kind": "manual",
@@ -565,8 +568,10 @@ def _format_sam_bullet(r: dict, *, is_new: bool = False) -> str:
     title = _truncate_clean(r.get("title") or "", 82)
     ntype = r.get("notice_type") or "Notice"
     amt = f" · **{_fmt_usd(r['award_amount'])}**" if r.get("award_amount") else ""
+    est_mag = sanitize_slack_text((r.get("est_magnitude") or "").strip())
+    mag_part = f" · est. {est_mag}" if est_mag else ""
     tech = _tech_flag(r.get("title", ""), naics=r.get("naics_code", ""))
-    return f"* {prefix}**{title}**{sol} — {ntype}{amt} · [SAM.gov]({r.get('sam_url')}){tech}"
+    return f"* {prefix}**{title}**{sol} — {ntype}{amt}{mag_part} · [SAM.gov]({r.get('sam_url')}){tech}"
 
 
 def _build_key_takeaways(
@@ -949,8 +954,13 @@ def generate_brief_bundle(repo_root: Path, mode: str = "auto") -> tuple[str, str
             if mod_cnt:
                 delta_parts.append(f"{mod_cnt} mod")
             if expired_prime_deltas:
-                delta_parts.append(f"-{len(expired_prime_deltas)} expired")
-            lines.append(f"### 1. [Primes]({AWARDS_CSV_URL}) ({', '.join(delta_parts)})")
+                delta_parts.append(f"-{len(expired_prime_deltas)} exp")
+            if active_prime_deltas:
+                net_active_delta = sum(item["signed_delta"] for item in active_prime_deltas)
+                hdr_detail = f"{_fmt_signed_usd(net_active_delta)} active: {', '.join(delta_parts)}"
+            else:
+                hdr_detail = ", ".join(delta_parts)
+            lines.append(f"### 1. [Primes]({AWARDS_CSV_URL}) ({hdr_detail})")
             for item in active_prime_deltas[:MAX_SLACK_BULLETS]:
                 lines.append(item["bullet"])
             if len(active_prime_deltas) > MAX_SLACK_BULLETS:
@@ -978,7 +988,8 @@ def generate_brief_bundle(repo_root: Path, mode: str = "auto") -> tuple[str, str
         if is_baseline:
             lines.append(f"### 2. [Subs]({SUBAWARDS_CSV_URL}) ({len(new_subs)} recent, {_fmt_usd(sub_total)})")
         else:
-            lines.append(f"### 2. [Subs]({SUBAWARDS_CSV_URL}) (+{len(new_subs)} new)")
+            new_sub_total = sum(float(r.get("sub_award_amount") or 0) for r in new_subs)
+            lines.append(f"### 2. [Subs]({SUBAWARDS_CSV_URL}) (+{len(new_subs)} new · {_fmt_usd(new_sub_total)})")
         for r in new_subs[:MAX_SLACK_BULLETS]:
             lines.append(_format_sub_bullet(r, SUBAWARDS_CSV_URL, is_new=not is_baseline))
         if len(new_subs) > MAX_SLACK_BULLETS:

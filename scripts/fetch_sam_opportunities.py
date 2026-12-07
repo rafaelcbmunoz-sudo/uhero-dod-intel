@@ -118,6 +118,7 @@ CSV_COLUMNS = [
     "naics_code",
     "set_aside",
     "award_amount",
+    "est_magnitude",
     "posted_date",
     "response_deadline",
     "sam_url",
@@ -193,6 +194,7 @@ def fetch_sam_opportunities(api_key: str) -> list[dict]:
                 "naics_code": str(o.get("naicsCode") or "").strip(),
                 "set_aside": (o.get("typeOfSetAside") or "").strip(),
                 "award_amount": str(award_amt or "").strip(),
+                "est_magnitude": "",
                 "posted_date": str(o.get("postedDate") or "")[:10],
                 "response_deadline": str(o.get("responseDeadLine") or "")[:10],
                 "sam_url": sam_url,
@@ -213,6 +215,38 @@ def fetch_sam_opportunities(api_key: str) -> list[dict]:
     return rows
 
 
+def merge_sam_rows(
+    existing_by_id: dict[str, dict],
+    fetched: list[dict],
+    today_str: str,
+) -> tuple[dict[str, dict], int, int]:
+    """Merge fetched SAM rows into existing dict, preserving first_observed and non-blank est_magnitude."""
+    merged = {k: dict(v) for k, v in existing_by_id.items()}
+    newly_added = 0
+    updated_existing = 0
+
+    for raw_item in fetched:
+        item = dict(raw_item)
+        nid = item["notice_id"]
+        if nid in merged:
+            prev = merged[nid]
+            item["first_observed"] = prev.get("first_observed") or today_str
+            item["last_observed"] = today_str
+            existing_mag = (prev.get("est_magnitude") or "").strip()
+            if existing_mag:
+                item["est_magnitude"] = existing_mag
+            else:
+                item.setdefault("est_magnitude", "")
+            merged[nid] = item
+            updated_existing += 1
+        else:
+            item.setdefault("est_magnitude", "")
+            merged[nid] = item
+            newly_added += 1
+
+    return merged, newly_added, updated_existing
+
+
 def main():
     repo_root = Path(__file__).resolve().parent.parent
     out_dir = repo_root / "data"
@@ -231,20 +265,8 @@ def main():
         print(f"SAM.gov API error ({e.code}): {e.read().decode('utf-8', errors='replace')[:300]}", file=sys.stderr)
         sys.exit(1)
 
-    merged = load_csv_dict(out_path, "notice_id")
-    newly_added = 0
-    updated_existing = 0
-
-    for item in fetched:
-        nid = item["notice_id"]
-        if nid in merged:
-            item["first_observed"] = merged[nid].get("first_observed") or today_str
-            item["last_observed"] = today_str
-            merged[nid] = item
-            updated_existing += 1
-        else:
-            merged[nid] = item
-            newly_added += 1
+    existing = load_csv_dict(out_path, "notice_id")
+    merged, newly_added, updated_existing = merge_sam_rows(existing, fetched, today_str)
 
     final_rows = sorted(
         merged.values(),
