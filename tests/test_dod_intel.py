@@ -206,6 +206,40 @@ class TestUsaspending(unittest.TestCase):
             "[Base Ops]",
         )
 
+        # Deterministic A&E (PSC C* and NAICS 5413*) routing
+        self.assertEqual(
+            fetch_usaspending.classify_sector("ARCHITECT-ENGINEER SERVICES", psc_code="C219"),
+            "[MILCON]",
+        )
+        self.assertEqual(
+            fetch_usaspending.classify_sector("MASTER PLANNING DESIGN", naics_code="541310"),
+            "[MILCON]",
+        )
+        self.assertEqual(
+            fetch_usaspending.classify_sector(
+                "WATERFRONT DESIGN SERVICES",
+                sub_agency="NAVFAC PACIFIC",
+                naics_code="541330",
+            ),
+            "[MILCON]",
+        )
+        self.assertEqual(
+            fetch_usaspending.classify_sector(
+                "SUBMARINE REPAIR ENGINEERING SUPPORT",
+                sub_agency="PHNSY & IMF",
+                naics_code="541330",
+            ),
+            "[Ship Repair]",
+        )
+        self.assertEqual(
+            fetch_usaspending.classify_sector(
+                "SYSTEMS INTEGRATION ENGINEERING",
+                sub_agency="PACOM",
+                naics_code="541330",
+            ),
+            "[R&D/Tech]",
+        )
+
         # Pacific AOR non-HI detection
         self.assertTrue(fetch_usaspending.is_pacific_aor_non_hi("FAMILY HOUSING CONSTRUCTION, KWAJALEIN ATOLL, REPUBLIC OF THE MARSHALL ISLANDS"))
         self.assertTrue(fetch_usaspending.is_pacific_aor_non_hi("ADVISORY SERVICES AT ANDERSEN AFB, GUAM"))
@@ -638,13 +672,35 @@ class TestBriefAndSlack(unittest.TestCase):
                     {
                         "notice_id": "BLANK_1",
                         "solicitation_number": "SOL-BLANK",
-                        "notice_type": "Award Notice",
-                        "title": "Blank Deadline Award Notice",
+                        "notice_type": "Special Notice",
+                        "title": "Blank Deadline Special Notice",
                         "naics_code": "236220",
                         "award_amount": "5000000",
                         "posted_date": today.strftime("%Y-%m-%d"),
                         "response_deadline": "",
                         "sam_url": "https://sam.gov/opp/BLANK_1/view",
+                    },
+                    {
+                        "notice_id": "AWARD_1",
+                        "solicitation_number": "SOL-AWARD",
+                        "notice_type": "Award Notice",
+                        "title": "Post Award Should Hide",
+                        "naics_code": "236220",
+                        "award_amount": "8000000",
+                        "posted_date": today.strftime("%Y-%m-%d"),
+                        "response_deadline": "",
+                        "sam_url": "https://sam.gov/opp/AWARD_1/view",
+                    },
+                    {
+                        "notice_id": "CANCEL_1",
+                        "solicitation_number": "SOL-CANCEL",
+                        "notice_type": "Cancelled",
+                        "title": "Cancelled Notice Should Hide",
+                        "naics_code": "236220",
+                        "award_amount": "",
+                        "posted_date": today.strftime("%Y-%m-%d"),
+                        "response_deadline": "",
+                        "sam_url": "https://sam.gov/opp/CANCEL_1/view",
                     },
                     {
                         "notice_id": "CLOSED_1",
@@ -685,10 +741,14 @@ class TestBriefAndSlack(unittest.TestCase):
             )
             md, state = generate_delta_brief.build_brief(root, mode="baseline")
             self.assertIn("Open Pier Construction", md)
-            self.assertIn("Blank Deadline Award Notice", md)
+            self.assertIn("Blank Deadline Special Notice", md)
+            self.assertNotIn("Post Award Should Hide", md)
+            self.assertNotIn("Cancelled Notice Should Hide", md)
             self.assertNotIn("Expired Solicitation Should Hide", md)
             self.assertEqual(state["sam_opps_count"], 2)
             self.assertEqual(set(state["sam_ids"]), {"OPEN_1", "BLANK_1"})
+            self.assertFalse(generate_delta_brief._is_open_sam_notice({"notice_type": "Award Notice", "response_deadline": ""}, today.strftime("%Y-%m-%d")))
+            self.assertFalse(generate_delta_brief._is_open_sam_notice({"notice_type": "Cancelled", "response_deadline": ""}, today.strftime("%Y-%m-%d")))
 
             self.assertIn("Recent Hi Sub", md)
             self.assertNotIn("Stale Hi Sub", md)

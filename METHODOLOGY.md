@@ -10,6 +10,8 @@ This document centralizes the static economic rules, data caveats, classificatio
   - **Contracts (`A`, `B`, `C`, `D`):** Filtered to `>= $1,000,000` (`Major >= $10M`, `Mid $1M–$10M`).
   - **IDVs (`IDV_A`–`IDV_E`):** Tracked separately under `award_category = "IDV"` with blank monthly burn (`est_monthly_burn_usd`), preventing multi-year IDIQ ordering ceilings from inflating obligated cash-flow estimates.
   - **Active vs. Closeout Filtering:** Awards with `end_date >= today` are tagged `Active`; historical contracts (`end_date < today`) reappearing due to closeout modifications or de-obligations are tagged `Expired/Closeout Mod` with blank monthly burn.
+  - **3-Year Lookback Truncation:** `spending_by_award` filters by action/transaction date (`LOOKBACK_DAYS = 1095`), so a 5-year contract fully obligated before the 3-year window with no recent modifications will not enter `hawaii_dod_awards.csv` (though once observed, CSV merging preserves active rows).
+  - **No Double-Counting Rule:** **Sub-awards must never be added to prime totals** (a Hawaiʻi prime subcontracting to a Hawaiʻi sub is already counted in the prime portfolio), and **IDV ceilings are never summed with Delivery Orders (`C`/`D`)** issued under them.
   - **Scope Continuity:** `lookback_days` (`1095`) is persisted in `data/brief_state.json`, and `generate_delta_brief.py` logs a note if the lookback window changes between runs.
 
 - **Monthly Time Series (`data/hawaii_dod_monthly_series.csv`):** Queries USAspending `spending_over_time` from FY2021 (`2020-10-01`) through today with **no $1M floor**, computing rolling 12-month (TTM) net obligations, YoY %, and local-prime share (`recipient_locations = HI`).
@@ -35,6 +37,7 @@ This document centralizes the static economic rules, data caveats, classificatio
   - **FY2021:** OLDCC/DBEDT `$2.61B` (Awarding-agency runs `-10.8%`).
   - **FY2022:** OLDCC/DBEDT `$3.24B` (Awarding-agency runs `-12.8%`).
   - **FY2023:** OLDCC/DBEDT `$3.63B` (Awarding-agency ties at `$3.62B`; Funding-agency `$4.03B`).
+  - *Note:* The FY2021–FY2022 gap (`-10.8%` / `-12.8%`) versus the FY2023 tie reflects OLDCC's historical reporting scope and late-FY2023 revision alignment rather than a pipeline break.
 - **DBEDT Local-Prime Share Range:** Historically **44–55%** of Hawaiʻi DoD prime obligations go to Hawaiʻi-headquartered primes.
 
 ---
@@ -44,8 +47,10 @@ This document centralizes the static economic rules, data caveats, classificatio
 ### Sector Classification (`classify_sector`)
 1. **Explicit Utilities / Base Ops Override:** `PSC S201/S205/S208/S216` and utility/custodial/waste/commissary keywords route to `[Base Ops]`.
 2. **Deterministic NAICS / PSC Rules:**
-   - `NAICS 23*`, `PSC Y*`, and `PSC Z2*` (repair/alteration of real property) -> `[MILCON]`.
+   - `NAICS 23*`, `PSC C*` (A&E construction/facilities design), `PSC Y*`, and `PSC Z2*` (repair/alteration of real property) -> `[MILCON]`.
    - `PSC Z1*` (routine building maintenance) -> `[Base Ops]` unless `NAICS` starts with `23`.
+   - `NAICS 541310/541320/541340/541350/541360/541370` (A&E/surveying/drafting) -> `[MILCON]`.
+   - `NAICS 541330` (Engineering Services) -> `[MILCON]` when paired with NAVFAC/USACE/facilities/construction signals (`PSC C*`/`Y*`/`Z*` or MILCON/facilities/NAVFAC/USACE keywords), `[Ship Repair]` for ship/PHNSY/dry dock signals, and `[R&D/Tech]` otherwise.
    - `NAICS 336611` or `PSC J019/J999/19*` -> `[Ship Repair]`.
    - `NAICS 5415*` or `PSC D*` -> `[IT/Cyber]`.
    - `NAICS 5417*` or `PSC A*` -> `[R&D/Tech]`.
@@ -54,10 +59,10 @@ This document centralizes the static economic rules, data caveats, classificatio
 
 ### Off-Island Pacific AOR Exclusion & Monthly Ceiling
 - Contracts administered out of Hawaiʻi whose descriptions specify work exclusively outside Hawaiʻi (e.g., Guam, Andersen AFB, Kwajalein Atoll, Mariana Islands, Okinawa, Yokosuka, CONUS) without Hawaiʻi site markers are flagged `is_pacific_aor_non_hi = True` and **excluded** from active HI prime counts, active HI backlog, and Section 1 delta bullets.
-- **Aggregate Monthly Ceiling:** USAspending's `spending_over_time` endpoint aggregates by state without text-filtering award descriptions, so the monthly TTM series cannot exclude off-island Pacific AOR contracts (~**3.5% upper-bound ceiling**).
+- **Aggregate Monthly Ceiling & Multi-Location Bias:** USAspending's `spending_over_time` endpoint aggregates by state without text-filtering award descriptions, so the monthly TTM series cannot exclude off-island Pacific AOR contracts (~**3.5% upper-bound ceiling**). Conversely, region-wide INDOPACOM contracts listing *both* Hawaiʻi and off-island sites (e.g., Guam or Okinawa) remain included at 100% of award value, creating a known slight upward bias.
 
 ### Monthly Burn-Rate Disclaimer
-- `est_monthly_burn_usd = award_amount / months_between(start_date, end_date)` is computed **strictly on `Active` `Contract` rows with valid `start_date` and `end_date`**. Missing or unparseable dates return blank (`""`) rather than falling back to `1` month.
+- `est_monthly_burn_usd = award_amount / months_between(start_date, end_date)` is computed **strictly on `Active` `Contract` rows with valid `start_date` and `end_date`**, using USAspending's **Current End Date** (`"End Date"`, not Potential End Date with unexercised options) and flooring durations `< 1` month (including `start_date == end_date`) at `1.0` month. Missing or unparseable dates return blank (`""`) rather than falling back to `1` month.
 - Burn rates represent an **indicative linear run-rate** over the period of performance, not actual monthly Treasury cash outlays.
 
 ---
@@ -70,7 +75,7 @@ This document centralizes the static economic rules, data caveats, classificatio
 
 ## 4. SAM.gov Deduplication & Major Signal Filter (`is_major_signal`)
 
-All open Hawaiʻi DoD notices are retained in `data/hawaii_sam_opps.csv`. For Slack Section 3 and `outputs/weekly_findings/`, open notices are first **deduplicated by non-blank `solicitation_number`** (keeping the most recently posted `noticeId`) and then gated by `is_major_signal`:
+All open Hawaiʻi DoD notices are retained in `data/hawaii_sam_opps.csv` (and `fetch_sam_opportunities.py` logs a `stderr` warning whenever `totalRecords > 300`, e.g., during FY-end surges). For Slack Section 3 and `outputs/weekly_findings/`, notices are first filtered to **open pre-award notices** (excluding `Award Notice` and `Cancelled` notice types even when `response_deadline` is blank), **deduplicated by non-blank `solicitation_number`** (keeping the most recently posted `noticeId`), and then gated by `is_major_signal`:
 - **Hard-Exclude:**
   - `SPMYM4*` DLA Maritime supply quotes.
   - `Q`-series / SAP quotes (`-Q-` or `\d{2}Q...`) unless `NAICS` starts with `23` or equals `336611`.

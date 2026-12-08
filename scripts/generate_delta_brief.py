@@ -286,7 +286,10 @@ def _is_non_hi_aor(row: dict) -> bool:
 
 
 def _is_open_sam_notice(row: dict, today_str: str) -> bool:
-    """Return True if a SAM notice is open (response_deadline >= today_str or blank)."""
+    """Return True if a SAM notice is an open pre-award notice (not Award/Cancelled, deadline >= today or blank)."""
+    ntype = str(row.get("notice_type") or "").strip().lower()
+    if "award" in ntype or "cancel" in ntype:
+        return False
     deadline = str(row.get("response_deadline") or "").strip()[:10]
     if not deadline:
         return True

@@ -140,10 +140,24 @@ def classify_sector(
         return "[Base Ops]"
 
     # 2. Deterministic NAICS / PSC classification
-    if naics.startswith("23") or psc.startswith(("Y", "Z2")):
+    if naics.startswith("23") or psc.startswith(("Y", "Z2", "C")):
         return "[MILCON]"
     if psc.startswith("Z1"):
         return "[Base Ops]"
+    if naics in {"541310", "541320", "541340", "541350", "541360", "541370"}:
+        return "[MILCON]"
+    if naics == "541330":
+        if psc.startswith(("C", "Y", "Z")) or any(k in desc_sub for k in (
+            "navfac", "naval facilities", "usace", "corps of engineers",
+            "milcon", "mcon", "facilities", "construction", "pier", "wharf",
+        )):
+            return "[MILCON]"
+        if any(k in desc_sub for k in (
+            "ship", "drydock", "dry dock", "phnsy", "naval shipyard",
+            "maritime", "vessel", "hull",
+        )) or aid.startswith("N32253"):
+            return "[Ship Repair]"
+        return "[R&D/Tech]"
     if naics == "336611" or psc.startswith(("J019", "J999", "19")):
         return "[Ship Repair]"
     if naics.startswith("5415") or psc.startswith("D"):
