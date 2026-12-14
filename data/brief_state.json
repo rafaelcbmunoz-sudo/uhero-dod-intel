@@ -1,15 +1,15 @@
 {
-  "issue_number": 6,
-  "last_run_date": "2026-12-07",
+  "issue_number": 7,
+  "last_run_date": "2026-12-14",
   "lookback_days": 1095,
   "ttm_mature_end_month": "2026-07",
   "ttm_net_obligations_usd": 4111440205.18,
   "ttm_local_prime_share_pct": 48.6,
-  "active_contracts": 595,
-  "active_backlog_usd": 11359889369.26,
-  "active_obligated_usd": 11359889369.26,
+  "active_contracts": 592,
+  "active_backlog_usd": 11355211365.15,
+  "active_obligated_usd": 11355211365.15,
   "subawards_total_usd": 18651067.47,
-  "sam_opps_count": 6,
+  "sam_opps_count": 9,
   "awards": {
     "CONT_AWD_N6274223F4007_9700_N6274222D1311_9700": {
       "status": "Active",
@@ -38,7 +38,7 @@
     },
     "CONT_AWD_47QFCA23F0046_4732_GS00Q14OADU140_4732": {
       "status": "Active",
-      "award_amount": 243482962.0,
+      "award_amount": 248790587.0,
       "end_date": "2027-08-31"
     },
     "CONT_AWD_47QFCA20F0066_4732_47QTCH18D0028_4732": {
@@ -116,6 +116,11 @@
       "award_amount": 126949546.09,
       "end_date": "2024-03-21"
     },
+    "CONT_AWD_47QFCA25F0010_4732_GS00Q14OADU113_4732": {
+      "status": "Active",
+      "award_amount": 125006615.0,
+      "end_date": "2027-07-31"
+    },
     "CONT_AWD_N6274220C1315_9700_-NONE-_-NONE-": {
       "status": "Expired/Closeout Mod",
       "award_amount": 123505661.22,
@@ -130,11 +135,6 @@
       "status": "Active",
       "award_amount": 120179177.0,
       "end_date": "2027-07-01"
-    },
-    "CONT_AWD_47QFCA25F0010_4732_GS00Q14OADU113_4732": {
-      "status": "Active",
-      "award_amount": 120067538.0,
-      "end_date": "2027-07-31"
     },
     "CONT_AWD_HC101917F0025_9700_HC101316D0002_9700": {
       "status": "Expired/Closeout Mod",
@@ -2152,7 +2152,7 @@
       "end_date": "2027-01-15"
     },
     "CONT_AWD_W9128A22C0022_9700_-NONE-_-NONE-": {
-      "status": "Active",
+      "status": "Expired/Closeout Mod",
       "award_amount": 8379883.11,
       "end_date": "2026-12-10"
     },
@@ -2451,6 +2451,11 @@
       "award_amount": 6936979.86,
       "end_date": "2025-07-06"
     },
+    "CONT_AWD_47QFCA26F0034_4732_47QRCA25DU223_4732": {
+      "status": "Active",
+      "award_amount": 6931374.0,
+      "end_date": "2027-09-29"
+    },
     "CONT_AWD_W9127824F0329_9700_W9127824D0056_9700": {
       "status": "Expired/Closeout Mod",
       "award_amount": 6882880.83,
@@ -2460,11 +2465,6 @@
       "status": "Active",
       "award_amount": 6875750.0,
       "end_date": "2028-10-26"
-    },
-    "CONT_AWD_47QFCA26F0034_4732_47QRCA25DU223_4732": {
-      "status": "Active",
-      "award_amount": 6862746.0,
-      "end_date": "2027-09-29"
     },
     "CONT_AWD_FA521518F8017_9700_GS00Q17GWD2154_4732": {
       "status": "Expired/Closeout Mod",
@@ -2957,7 +2957,7 @@
       "end_date": "2020-02-29"
     },
     "CONT_AWD_W912DY25F0109_9700_W912DY20D0032_9700": {
-      "status": "Active",
+      "status": "Expired/Closeout Mod",
       "award_amount": 5492823.0,
       "end_date": "2026-12-11"
     },
@@ -8317,7 +8317,7 @@
       "end_date": "2027-02-06"
     },
     "CONT_AWD_N6247824F4149_9700_N6247820D5034_9700": {
-      "status": "Active",
+      "status": "Expired/Closeout Mod",
       "award_amount": 1120628.0,
       "end_date": "2026-12-12"
     },
@@ -8781,15 +8781,22 @@
     "W52P1J19F0398::MI-14917"
   ],
   "sam_ids": [
+    "ea7cb5ff99a6419e94afc14af06ae80a",
+    "ac9e1b1e01284b52b5bccdd6178e6c7d",
+    "81aaa117204f4247b26447592f983571",
+    "2a8cbf286ff64536ab4d2e3899e7201a",
     "ea12c04bb1984a4bbe110d53c69df50e",
     "da6a7d2864f94680b9d8c287bf3c07d4",
-    "94b0689f76d641288a006f058386d926",
     "bde43dbeae0f41aabbe52372f69be082",
     "43addcf8e83e407abe1e1eae4740ed03",
     "04f5890dafc541c1a9603d70a94262ad"
   ],
-  "manual_award_ids": [],
+  "manual_award_ids": [
+    "M0031827D0001",
+    "M67854-27-D-8010"
+  ],
   "adv_mfg_signal_ids": [
+    "SIOP-P2006-AFDM20-2026",
     "RFI-PGI-20260929",
     "RIMPAC-2026-CTF177-UUV",
     "RIMPAC-2026-ADV-MFG",
