@@ -337,6 +337,20 @@ class TestSamOpportunities(unittest.TestCase):
             "naics_code": "237310",
             "title": "FY26 MULTI-PURPOSE APRON AND TAXIWAY, ROYAL AUSTRALIAN AIR FORCE (RAAF) BASE TINDAL, AUSTRALIA",
         }))
+        # Off-island Kunsan NAF Q-series under NAICS 23* must be excluded
+        self.assertFalse(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "KUNSF27Q0003",
+            "notice_type": "Solicitation",
+            "naics_code": "236220",
+            "title": "KUNS Wolfpack Cafe Renovation (NAF)",
+        }))
+        # Domestic NAF Q-series under NAICS 23* (non-ship-repair) must also be excluded
+        self.assertFalse(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "FA521527Q0099",
+            "notice_type": "Solicitation",
+            "naics_code": "236220",
+            "title": "Minor NAF Facility Repair",
+        }))
 
         # Kept high-signal notices
         self.assertTrue(fetch_sam_opportunities.is_major_signal({
@@ -344,6 +358,18 @@ class TestSamOpportunities(unittest.TestCase):
             "notice_type": "Solicitation",
             "naics_code": "236220",
             "title": "FY29 PN108808 Vehicle Parking Garage at Tripler Army Medical Center",
+        }))
+        self.assertTrue(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "W50SLF27RA001",
+            "notice_type": "Solicitation",
+            "naics_code": "236220",
+            "title": "HIARNG Readiness Center Renovation, Pearl City, HI",
+        }))
+        self.assertTrue(fetch_sam_opportunities.is_major_signal({
+            "solicitation_number": "N62742-29-P2006-FloatingDryDock",
+            "notice_type": "Presolicitation",
+            "naics_code": "237990",
+            "title": "P2006 Floating Dry Dock Mooring Infrastructure, JBPHH, HI",
         }))
         self.assertTrue(fetch_sam_opportunities.is_major_signal({
             "solicitation_number": "N32253-26-Q-0043",
@@ -471,6 +497,60 @@ class TestBriefAndSlack(unittest.TestCase):
             md2, state2 = generate_delta_brief.build_brief(root, mode="auto")
             self.assertEqual(state2["issue_number"], 4)
             self.assertNotIn("CACI, Inc. – Federal", md2)
+
+    def test_manual_idiq_ceilings_excluded_from_primes_obligated_header(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            (root / "data" / "brief_state.json").write_text(
+                json.dumps({"issue_number": 6, "last_run_date": "2026-12-07", "awards": {}, "subaward_keys": [], "sam_ids": []}),
+                encoding="utf-8",
+            )
+            common.atomic_write_csv(
+                root / "data" / "hawaii_dod_awards.csv",
+                ["award_id", "tier", "sector_tag", "status", "award_category", "recipient_name", "award_amount", "est_monthly_burn_usd", "end_date", "description", "is_pacific_aor_non_hi", "usaspending_url"],
+                [
+                    {
+                        "award_id": "OBL_1",
+                        "tier": "Major (≥$10M)",
+                        "sector_tag": "[MILCON]",
+                        "status": "Active",
+                        "award_category": "Contract",
+                        "recipient_name": "Hawaiian Dredging",
+                        "award_amount": "10300000",
+                        "est_monthly_burn_usd": "500000",
+                        "end_date": "2027-09-30",
+                        "description": "Pearl Harbor pier repair",
+                        "is_pacific_aor_non_hi": "False",
+                        "usaspending_url": "https://www.usaspending.gov/award/CONT_OBL_1",
+                    }
+                ],
+            )
+            (root / "data" / "manual_awards.json").write_text(
+                json.dumps([
+                    {
+                        "recipient": "Saab Inc.",
+                        "award_id": "M67854-27-D-8010",
+                        "amount_usd": 26248855,
+                        "summary": "Kaneohe Bay, HI (9% of $291.7M FFP IDIQ ceiling) · FoFTS-Next sustainment thru 12/2031",
+                        "source_label": "war.gov/News/Contracts/",
+                        "url": "https://www.war.gov/News/Contracts/Contract/Article/4670356/",
+                    },
+                    {
+                        "recipient": "Alaka'i Services Group Inc.",
+                        "award_id": "M0031827D0001",
+                        "amount_usd": 5515043,
+                        "summary": "MCBH Kaneohe Bay & Camp Smith BOAS (FFP IDIQ ceiling; HI 8(a)/NHO prime)",
+                        "source_label": "SAM.gov Award Notice",
+                        "url": "https://sam.gov/opp/5c53d0e3e70c414a853125213e4ac361/view",
+                    },
+                ]),
+                encoding="utf-8",
+            )
+            md, _ = generate_delta_brief.build_brief(root, mode="auto")
+            self.assertIn("Saab Inc.", md)
+            self.assertIn("Alaka'i Services Group Inc.", md)
+            self.assertIn("(+$10.3M obligated · 2 OSINT IDIQs: +3 new)", md)
 
     def test_build_slack_payload_caps_at_50_blocks(self):
         sections = "\n\n".join(f"### Section {i}\n* Item {i}" for i in range(60))
@@ -749,6 +829,12 @@ class TestBriefAndSlack(unittest.TestCase):
             self.assertEqual(set(state["sam_ids"]), {"OPEN_1", "BLANK_1"})
             self.assertFalse(generate_delta_brief._is_open_sam_notice({"notice_type": "Award Notice", "response_deadline": ""}, today.strftime("%Y-%m-%d")))
             self.assertFalse(generate_delta_brief._is_open_sam_notice({"notice_type": "Cancelled", "response_deadline": ""}, today.strftime("%Y-%m-%d")))
+            self.assertFalse(generate_delta_brief._is_open_sam_notice({
+                "solicitation_number": "KUNSF27Q0003",
+                "title": "KUNS Wolfpack Cafe Renovation (NAF)",
+                "notice_type": "Solicitation",
+                "response_deadline": (today + timedelta(days=10)).strftime("%Y-%m-%d"),
+            }, today.strftime("%Y-%m-%d")))
 
             self.assertIn("Recent Hi Sub", md)
             self.assertNotIn("Stale Hi Sub", md)

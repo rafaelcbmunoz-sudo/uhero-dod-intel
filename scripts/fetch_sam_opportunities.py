@@ -77,15 +77,19 @@ def is_major_signal(row: dict) -> bool:
         return False
     if "sale of surplus" in ntype_l or "sale of surplus" in title_l or "metalsale" in sol.lower():
         return False
-    if is_pacific_aor_non_hi(title):
+    geo_blob = " ".join(
+        str(row.get(k) or "") for k in ("title", "solicitation_number", "pop_state", "pop_city")
+    )
+    if is_pacific_aor_non_hi(geo_blob):
         return False
 
-    # Hard-exclude Q-series / SAP quotes unless NAICS 23* or 336611 (and never obvious parts/services)
+    # Hard-exclude Q-series / SAP quotes (even under NAICS 23*), preserving only explicit
+    # major ship-repair exceptions (e.g., N32253 PHNSY / NAICS 336611) without parts keywords
     is_q_series = bool(re.search(r"(?:-Q-|\d{2}-?Q-?[A-Z0-9]|-Q$|^Q-)", sol))
     if is_q_series:
         if any(k in title_l for k in Q_EXCLUDE_KEYWORDS):
             return False
-        if not (naics.startswith("23") or naics == "336611"):
+        if naics != "336611" and not sol.startswith("N32253"):
             return False
 
     # Require $1M+ award amount, major NAICS (23*, 336611, 5417*), or explicit major-program/Adv Mfg signal

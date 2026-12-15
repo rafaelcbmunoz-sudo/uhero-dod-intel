@@ -22,6 +22,7 @@ try:
         atomic_write_csv,
         atomic_write_text,
         award_dedup_key,
+        is_pacific_aor_non_hi,
         load_csv_rows,
         load_env_var,
         sanitize_slack_text,
@@ -33,6 +34,7 @@ except ImportError:
         atomic_write_csv,
         atomic_write_text,
         award_dedup_key,
+        is_pacific_aor_non_hi,
         load_csv_rows,
         load_env_var,
         sanitize_slack_text,
@@ -286,9 +288,14 @@ def _is_non_hi_aor(row: dict) -> bool:
 
 
 def _is_open_sam_notice(row: dict, today_str: str) -> bool:
-    """Return True if a SAM notice is an open pre-award notice (not Award/Cancelled, deadline >= today or blank)."""
+    """Return True if a SAM notice is an open pre-award HI notice (not Award/Cancelled/off-island, deadline >= today or blank)."""
     ntype = str(row.get("notice_type") or "").strip().lower()
     if "award" in ntype or "cancel" in ntype:
+        return False
+    geo_blob = " ".join(
+        str(row.get(k) or "") for k in ("title", "solicitation_number", "pop_state", "pop_city")
+    )
+    if is_pacific_aor_non_hi(geo_blob):
         return False
     deadline = str(row.get("response_deadline") or "").strip()[:10]
     if not deadline:
@@ -455,6 +462,16 @@ def upsert_weekly_snapshot(repo_root: Path, state: dict) -> Path:
     return snap_path
 
 
+def _is_manual_idiq_ceiling(item: dict) -> bool:
+    """Return True if a manual OSINT entry represents an IDIQ/IDV ceiling rather than obligated dollars."""
+    if str(item.get("award_category") or "").strip().upper() == "IDV":
+        return True
+    if bool(item.get("is_idiq_ceiling")):
+        return True
+    text = " ".join(str(item.get(k) or "") for k in ("summary", "description", "notes")).lower()
+    return "idiq" in text or "ceiling" in text
+
+
 def _collect_prime_deltas(
     awards: list[dict],
     manual_awards: list[dict],
@@ -533,13 +550,15 @@ def _collect_prime_deltas(
         src_label = sanitize_slack_text(str(m.get("source_label") or "DoD"))
         link_part = f" · [{src_label}]({url})" if url.startswith("https://") else ""
         id_part = f" (`{aid}`)" if aid else ""
+        is_idiq = _is_manual_idiq_ceiling(m)
         bullet = f"* 🆕 **{rec}**{id_part} — {amt_str} · {desc}{link_part}"
         active_deltas.append({
             "impact_usd": amt,
-            "signed_delta": amt,
+            "signed_delta": 0.0 if is_idiq else amt,
             "sort_amt": amt,
             "bullet": bullet,
             "kind": "manual",
+            "is_idiq_ceiling": is_idiq,
             "rec": rec,
             "row": m,
         })
@@ -971,9 +990,18 @@ def generate_brief_bundle(repo_root: Path, mode: str = "auto") -> tuple[str, str
                 delta_parts.append(f"{mod_cnt} mod")
             if expired_prime_deltas:
                 delta_parts.append(f"-{len(expired_prime_deltas)} exp")
-            if active_prime_deltas:
-                net_active_delta = sum(item["signed_delta"] for item in active_prime_deltas)
+            idiq_cnt = sum(1 for item in active_prime_deltas if item.get("is_idiq_ceiling"))
+            obligated_items = [item for item in active_prime_deltas if not item.get("is_idiq_ceiling")]
+            if obligated_items and idiq_cnt:
+                net_active_delta = sum(item["signed_delta"] for item in obligated_items)
+                idiq_word = "OSINT IDIQ" if idiq_cnt == 1 else "OSINT IDIQs"
+                hdr_detail = f"{_fmt_signed_usd(net_active_delta)} obligated · {idiq_cnt} {idiq_word}: {', '.join(delta_parts)}"
+            elif obligated_items:
+                net_active_delta = sum(item["signed_delta"] for item in obligated_items)
                 hdr_detail = f"{_fmt_signed_usd(net_active_delta)} active: {', '.join(delta_parts)}"
+            elif idiq_cnt:
+                idiq_word = "OSINT IDIQ" if idiq_cnt == 1 else "OSINT IDIQs"
+                hdr_detail = f"{idiq_cnt} {idiq_word}: {', '.join(delta_parts)}"
             else:
                 hdr_detail = ", ".join(delta_parts)
             lines.append(f"### 1. [Primes]({AWARDS_CSV_URL}) ({hdr_detail})")

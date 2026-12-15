@@ -203,15 +203,17 @@ def award_dedup_key(row: dict[str, Any]) -> str:
 
 NON_HI_AOR_MARKERS = (
     "kwajalein", "marshall islands", "republic of the marshall",
-    "andersen afb", "guam", "apra harbor", "tinian", "saipan",
+    "andersen afb", "andersen", "guam", "apra harbor", "tinian", "saipan",
     "mariana islands", "palau", "wake island", "diego garcia",
-    "salt lake city", "okinawa", "yokosuka", "conus",
-    "australia", "raaf base",
+    "salt lake city", "okinawa", "kadena", "misawa", "yokota", "yokosuka",
+    "sasebo", "iwakuni", "japan", "kunsan", "kuns", "osan", "korea",
+    "conus", "australia", "raaf base", "philippines", "singapore",
 )
 HI_SITE_MARKERS = (
-    "hawaii", "oahu", "oʻahu", "pearl harbor", "hickam", "schofield",
-    "kaneohe", "pohakuloa", "tripler", "barking sands", "wheeler",
-    "fort shafter", "maui", "kauai", "hilo", "kona",
+    "hawaii", "oahu", "oʻahu", "honolulu", "jbphh", "pearl harbor",
+    "hickam", "schofield", "kaneohe", "mcbh", "pohakuloa", "tripler",
+    "barking sands", "pmrf", "wheeler", "fort shafter", "maui",
+    "kauai", "hilo", "kona",
 )
 
 
